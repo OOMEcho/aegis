@@ -107,6 +107,9 @@ public class UserServiceImpl implements UserService {
         user.setStatus(CommonConstants.NORMAL_STATUS.equals(user.getStatus())
                 ? CommonConstants.DISABLE_STATUS : CommonConstants.NORMAL_STATUS);
         userMapper.updateById(user);
+        if (CommonConstants.DISABLE_STATUS.equals(user.getStatus())) {
+            tokenService.invalidateSessionAfterCommit(user.getUsername());
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -121,6 +124,7 @@ public class UserServiceImpl implements UserService {
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, id));
 
         userMapper.deleteById(id);
+        tokenService.invalidateSessionAfterCommit(user.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -230,6 +234,7 @@ public class UserServiceImpl implements UserService {
         user.setPassword(SecurityUtils.encryptPassword(CommonConstants.DEFAULT_PASSWORD));
         user.setUpdateBy(SecurityUtils.getUserId());
         userMapper.updateById(user);
+        tokenService.invalidateSessionAfterCommit(existing.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;
     }

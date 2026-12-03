@@ -120,17 +120,12 @@ public class ProfileServiceImpl implements ProfileService {
             throw new BusinessException(ResultCodeEnum.NOT_LOGGED_IN);
         }
 
-        // 验证是否为用户当前的 refresh token
-        if (!tokenService.isCurrentRefreshToken(refreshToken, username)) {
+        // 重新加载账号权限，再原子轮换会话
+        String authorities = loadAuthoritiesByUsername(username);
+        TokenService.TokenResponse tokenResponse = tokenService.rotateSession(username, refreshToken, authorities);
+        if (tokenResponse == null) {
             throw new BusinessException(ResultCodeEnum.NOT_LOGGED_IN);
         }
-
-        // 使旧 session 失效
-        tokenService.invalidateSession(username);
-
-        // 加载最新权限并创建新 session
-        String authorities = loadAuthoritiesByUsername(username);
-        TokenService.TokenResponse tokenResponse = tokenService.createSession(username, authorities);
 
         // 更新 refresh token cookie
         Cookie cookie = new Cookie(CommonConstants.REFRESH_TOKEN_COOKIE, tokenResponse.getRefreshToken());
@@ -333,6 +328,7 @@ public class ProfileServiceImpl implements ProfileService {
         user.setId(SecurityUtils.getUserId());
         user.setPassword(SecurityUtils.encryptPassword(RsaUtils.decryptByPrivateKey(dto.getPassword())));
         userMapper.updateById(user);
+        tokenService.invalidateSessionAfterCommit(currentUser.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -341,7 +337,7 @@ public class ProfileServiceImpl implements ProfileService {
      * 根据用户名获取权限
      */
     private String loadAuthoritiesByUsername(String username) {
-        User user = userMapper.loadUserByUsername(username);
+        User user = userMapper.loadSessionUser(username);
         if (user == null || !CommonConstants.NORMAL_STATUS.equals(user.getStatus())) {
             throw new BusinessException(ResultCodeEnum.NOT_LOGGED_IN);
         }

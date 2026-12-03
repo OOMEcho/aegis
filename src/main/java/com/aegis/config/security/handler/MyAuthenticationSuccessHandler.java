@@ -44,12 +44,7 @@ public class MyAuthenticationSuccessHandler implements AuthenticationSuccessHand
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
-        String username = authentication.getName();
-
-        // 使旧 session 立即失效（单设备登录控制）
-        tokenService.invalidateSession(username);
-
-        // 创建新 session
+        // 原子替换旧会话，保持单设备登录
         TokenService.TokenResponse tokenResponse = tokenService.createSession(authentication);
 
         // 将 refreshToken 放入 HttpOnly 的 Cookie 中

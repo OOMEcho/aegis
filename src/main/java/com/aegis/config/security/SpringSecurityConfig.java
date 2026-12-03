@@ -19,6 +19,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 import java.util.List;
@@ -64,7 +66,12 @@ public class SpringSecurityConfig {
                         .authenticationEntryPoint(myAuthenticationEntryPoint)// 未登录处理
                         .accessDeniedHandler(myAccessDeniedHandler)// 无权限处理
                 )
-                .logout(logout -> logout.logoutSuccessHandler(myLogoutSuccessHandler))// 退出登录处理
+                .logout(logout -> logout.logoutRequestMatcher(new OrRequestMatcher(
+                                new RegexRequestMatcher("/logout", "POST"),
+                                request -> "POST".equals(request.getMethod())
+                                        && "/profile/refreshToken/logout".equals(request.getServletPath())
+                                        && "XMLHttpRequest".equals(request.getHeader("X-Requested-With"))))
+                        .logoutSuccessHandler(myLogoutSuccessHandler))
                 .addFilterBefore(tokenAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAt(multiLoginAuthenticationFilter(authenticationManager), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth

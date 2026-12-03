@@ -1,0 +1,67 @@
+package com.aegis.config.security;
+
+import com.aegis.config.security.customize.TokenAuthFilter;
+import com.aegis.config.security.customize.TokenService;
+import com.aegis.modules.user.domain.entity.User;
+import com.aegis.modules.user.mapper.UserMapper;
+import jakarta.servlet.FilterChain;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+
+/**
+ * 已有会话使用当前账号状态和权限的回归测试
+ */
+class TokenAuthFilterTests {
+
+    private final TokenService tokens = mock(TokenService.class);
+    private final UserMapper users = mock(UserMapper.class);
+    private final TokenAuthFilter filter = new TokenAuthFilter(tokens, users);
+
+    @Test
+    void existingSessionUsesCurrentAuthorities() throws Exception {
+        var request = requestWithSession();
+        var user = new User();
+        user.setStatus("0");
+        user.setPermCodeList(List.of("system:user:list"));
+        when(users.loadSessionUser("demo")).thenReturn(user);
+
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
+            var authentication = SecurityContextHolder.getContext().getAuthentication();
+            assertThat(authentication.getAuthorities()).extracting("authority").containsExactly("system:user:list");
+        });
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void disabledAccountCannotUseExistingAccessToken() throws Exception {
+        var request = requestWithSession();
+        var user = new User();
+        user.setStatus("1");
+        when(users.loadSessionUser("demo")).thenReturn(user);
+        var response = new MockHttpServletResponse();
+        var chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        verifyNoInteractions(chain);
+        assertThat(response.getContentAsString()).contains("406");
+    }
+
+    private MockHttpServletRequest requestWithSession() {
+        var request = new MockHttpServletRequest("GET", "/user/pageList");
+        request.addHeader("Authorization", "Bearer access");
+        when(tokens.getAuthentication("access")).thenReturn(new UsernamePasswordAuthenticationToken(
+                "demo", null, List.of(new SimpleGrantedAuthority("obsolete"))));
+        when(tokens.validateAccessToken("access", "demo")).thenReturn(true);
+        return request;
+    }
+}

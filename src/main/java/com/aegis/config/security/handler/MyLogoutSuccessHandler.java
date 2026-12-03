@@ -32,6 +32,14 @@ public class MyLogoutSuccessHandler implements LogoutSuccessHandler {
 
     @Override
     public void onLogoutSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
+        // 新的退出地址位于 refresh Cookie 的路径下，access token 过期后也能撤销会话
+        if (request.getCookies() != null) {
+            for (Cookie cookie : request.getCookies()) {
+                if (CommonConstants.REFRESH_TOKEN_COOKIE.equals(cookie.getName())) {
+                    tokenService.invalidateByRefreshToken(cookie.getValue());
+                }
+            }
+        }
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (StrUtil.isNotBlank(header) && header.startsWith(CommonConstants.TOKEN_PREFIX)) {
             String accessToken = header.substring(CommonConstants.TOKEN_PREFIX.length()).trim();

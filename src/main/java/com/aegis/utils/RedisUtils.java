@@ -312,6 +312,13 @@ public final class RedisUtils {
     }
 
     /**
+     * 执行使用字符串参数的 Redis 脚本
+     */
+    public Long execute(RedisScript<Long> script, List<String> keys, String... args) {
+        return redisTemplate.execute(script, keys, (Object[]) args);
+    }
+
+    /**
      * 将值转换为字符串存储，避免对简单类型（String/Number）进行JSON双重序列化
      */
     private <V> String toStringValue(V value) {
