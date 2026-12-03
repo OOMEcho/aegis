@@ -20,7 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -139,7 +141,7 @@ public class MenuServiceImpl implements MenuService {
                     throw new BusinessException("只有目录类型的菜单才能创建子菜单");
                 }
             }
-            checkMenuLevel(menu.getParentId());
+            checkMoveLevel(menu);
         }
 
         // 如果要停用菜单，检查是否有启用的子菜单
@@ -231,6 +233,36 @@ public class MenuServiceImpl implements MenuService {
         if (level > 4) {
             throw new BusinessException("菜单层级最多只能有4层");
         }
+    }
+
+    /**
+     * 校验移动后的父链和整棵子树层级
+     */
+    private void checkMoveLevel(Menu menu) {
+        Set<Long> visited = new HashSet<>();
+        visited.add(menu.getId());
+        Long ancestorId = menu.getParentId();
+        int parentLevel = 0;
+        while (ancestorId != null && ancestorId != 0L) {
+            if (!visited.add(ancestorId)) {
+                throw new BusinessException("上级菜单不能选择自己的下级");
+            }
+            Menu ancestor = menuMapper.selectById(ancestorId);
+            if (ancestor == null) {
+                throw new BusinessException("父菜单不存在");
+            }
+            parentLevel++;
+            ancestorId = ancestor.getParentId();
+        }
+        checkSubtreeLevel(menu.getId(), parentLevel + 1);
+    }
+
+    private void checkSubtreeLevel(Long menuId, int level) {
+        if (level > 4) {
+            throw new BusinessException("菜单层级最多只能有4层");
+        }
+        List<Menu> children = menuMapper.selectList(new LambdaQueryWrapper<Menu>().eq(Menu::getParentId, menuId));
+        children.forEach(child -> checkSubtreeLevel(child.getId(), level + 1));
     }
 
     /**

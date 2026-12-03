@@ -129,14 +129,24 @@ public class DeptServiceImpl implements DeptService {
             }
         }
 
-        Dept newParent = deptMapper.selectById(dept.getParentId());
         Dept oldDept = deptMapper.selectById(dept.getId());
-        if (ObjectUtils.isNotEmpty(newParent) && ObjectUtils.isNotEmpty(oldDept)) {
+        if (oldDept == null) {
+            throw new BusinessException("部门不存在");
+        }
+        if (!dept.getParentId().equals(oldDept.getParentId())) {
+            Dept newParent = deptMapper.selectById(dept.getParentId());
+            if (newParent == null) {
+                throw new BusinessException("上级部门不存在");
+            }
+            if (Arrays.asList(newParent.getAncestors().split(",")).contains(String.valueOf(dept.getId()))) {
+                throw new BusinessException("上级部门不能选择自己的下级");
+            }
             String newAncestors = newParent.getAncestors() + CommonConstants.COMMA + newParent.getId();
-            String oldAncestors = oldDept.getAncestors();
             dept.setAncestors(newAncestors);
-            // 更新下属部门的所有Ancestors
-            updateDeptChildren(dept.getId(), newAncestors, oldAncestors);
+            // 更新下属部门的所有祖先路径
+            updateDeptChildren(dept.getId(), newAncestors, oldDept.getAncestors());
+        } else {
+            dept.setAncestors(oldDept.getAncestors());
         }
 
         dept.setUpdateBy(SecurityUtils.getUserId());
