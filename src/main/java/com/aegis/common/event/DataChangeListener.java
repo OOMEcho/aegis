@@ -1,7 +1,6 @@
 package com.aegis.common.event;
 
 import com.aegis.common.constant.RedisConstants;
-import com.aegis.config.security.customize.SecurityMetadataService;
 import com.aegis.modules.common.domain.dto.UserRegisterDTO;
 import com.aegis.modules.log.domain.entity.SysOperateLog;
 import com.aegis.modules.log.mapper.SysOperateLogMapper;
@@ -12,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * 数据变更监听器
@@ -28,19 +28,14 @@ public class DataChangeListener {
 
     private final EmailUtils emailUtils;
 
-    private final SecurityMetadataService securityMetadataService;
-
     private final SysOperateLogMapper sysOperateLogMapper;
 
     @Async("asyncExecutor")
     @EventListener(DataChangeEvent.class)
     public void onDataChange(DataChangeEvent event) {
         switch (event.getType()) {
-            case WHITELIST:
-                handleWhitelistChange(event);
-                break;
-            case RESOURCE:
-                handleResourceChange(event);
+            case WHITELIST, RESOURCE:
+                // 权限规则由事务提交后的监听器刷新
                 break;
             case LOG:
                 handleLog(event);
@@ -54,30 +49,21 @@ public class DataChangeListener {
     }
 
     /**
+     * 权限配置提交后清除缓存，由后续请求加载已提交的数据
+     */
+    @TransactionalEventListener(condition = "#a0.type.name() == 'WHITELIST' || #a0.type.name() == 'RESOURCE'")
+    public void invalidateSecurityMetadata(DataChangeEvent event) {
+        redisUtils.delete(event.getType() == DataChangeEvent.Type.WHITELIST
+                ? RedisConstants.WHITELIST : RedisConstants.RESOURCES);
+    }
+
+    /**
      * 处理发送注册成功邮件
      */
     private void handleEmail(DataChangeEvent event) {
         UserRegisterDTO logData = (UserRegisterDTO) event.getPayload();
         emailUtils.sendWelcomeEmail(logData.getEmail(), logData.getUsername(), "aegis");
         log.info("注册成功邮件发送完成，描述: {}", event.getDescription());
-    }
-
-    /**
-     * 处理白名单变更
-     */
-    private void handleWhitelistChange(DataChangeEvent event) {
-        redisUtils.delete(RedisConstants.WHITELIST);
-        securityMetadataService.loadDataSourceAllWhitelist();
-        log.info("白名单数据刷新完成，描述: {}", event.getDescription());
-    }
-
-    /**
-     * 处理资源变更
-     */
-    private void handleResourceChange(DataChangeEvent event) {
-        redisUtils.delete(RedisConstants.RESOURCES);
-        securityMetadataService.loadDataSourceAllResource();
-        log.info("资源数据刷新完成，描述: {}", event.getDescription());
     }
 
     /**
