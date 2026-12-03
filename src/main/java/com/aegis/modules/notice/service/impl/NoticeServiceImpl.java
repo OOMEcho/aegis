@@ -15,10 +15,12 @@ import com.aegis.utils.HtmlSanitizer;
 import com.aegis.utils.PageUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class NoticeServiceImpl implements NoticeService {
+
+    private static final String PUBLISH_PERMISSION = "system:notice:publish";
 
     private final NoticeMapper noticeMapper;
 
@@ -62,10 +66,7 @@ public class NoticeServiceImpl implements NoticeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
-        Notice notice = noticeMapper.selectById(id);
-        if (notice == null) {
-            throw new BusinessException("通知不存在");
-        }
+        Notice notice = getNoticeForUpdate(id);
         if (!CommonConstants.NORMAL_STATUS.equals(notice.getStatus())) {
             throw new BusinessException("只能删除未发布的通知");
         }
@@ -84,7 +85,7 @@ public class NoticeServiceImpl implements NoticeService {
         Notice notice = noticeConvert.toNotice(dto);
         notice.setCreateBy(SecurityUtils.getUserId());
 
-        boolean shouldPublish = shouldPublish(dto, notice);
+        boolean shouldPublish = prepareDelivery(dto, notice, null);
 
         noticeMapper.insert(notice);
 
@@ -101,13 +102,27 @@ public class NoticeServiceImpl implements NoticeService {
         // 清理富文本内容，防止XSS攻击
         dto.setNoticeContent(HtmlSanitizer.sanitize(dto.getNoticeContent()));
 
+        Notice existing = getNoticeForUpdate(dto.getId());
         Notice notice = noticeConvert.toNotice(dto);
         notice.setUpdateBy(SecurityUtils.getUserId());
 
-        boolean shouldPublish = shouldPublish(dto, notice);
+        // 已发布或已撤回的通知只更新内容等基本信息，保留原收件人和发布时间
+        if (!CommonConstants.NORMAL_STATUS.equals(existing.getStatus())) {
+            notice.setStatus(null);
+            notice.setTargetType(null);
+            notice.setTargetIds(null);
+            notice.setPublishTime(null);
+            noticeMapper.updateById(notice);
+            return CommonConstants.SUCCESS_MESSAGE;
+        }
 
-        noticeMapper.updateById(notice);
-
+        boolean shouldPublish = prepareDelivery(dto, notice, existing);
+        if (notice.getTargetIds() == null) {
+            noticeMapper.update(notice, new LambdaUpdateWrapper<Notice>()
+                    .eq(Notice::getId, notice.getId()).set(Notice::getTargetIds, null));
+        } else {
+            noticeMapper.updateById(notice);
+        }
         if (shouldPublish) {
             publishNotice(notice);
         }
@@ -128,10 +143,7 @@ public class NoticeServiceImpl implements NoticeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String revoke(Long id) {
-        Notice notice = noticeMapper.selectById(id);
-        if (notice == null) {
-            throw new BusinessException("通知不存在");
-        }
+        Notice notice = getNoticeForUpdate(id);
         if (!CommonConstants.DISABLE_STATUS.equals(notice.getStatus())) {
             throw new BusinessException("只能撤销已发布的通知");
         }
@@ -148,11 +160,9 @@ public class NoticeServiceImpl implements NoticeService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void doPublish(Long id, Long userId) {
-        Notice notice = noticeMapper.selectById(id);
-        if (notice == null) {
-            throw new BusinessException("通知不存在");
-        }
+        Notice notice = getNoticeForUpdate(id);
         if (!CommonConstants.NORMAL_STATUS.equals(notice.getStatus())) {
             throw new BusinessException("只能发布未发布的通知");
         }
@@ -170,27 +180,44 @@ public class NoticeServiceImpl implements NoticeService {
     }
 
     /**
-     * 判断是否需要发布通知，并设置通知的状态和目标ID字符串
-     *
-     * @param dto    通知DTO
-     * @param notice 通知实体
-     * @return 是否需要发布通知
+     * 锁定通知，串行处理编辑、发布、撤销和删除
      */
-    private boolean shouldPublish(NoticeDTO dto, Notice notice) {
-        boolean shouldPublish = false;
+    private Notice getNoticeForUpdate(Long id) {
+        Notice notice = noticeMapper.selectOne(new LambdaQueryWrapper<Notice>()
+                .eq(Notice::getId, id).last("FOR UPDATE"));
+        if (notice == null) {
+            throw new BusinessException("通知不存在");
+        }
+        return notice;
+    }
 
-        if (ObjectUtils.isNull(dto.getPublishTime()) || !dto.getPublishTime().after(new Date())) {// 立即发布
-            notice.setStatus(CommonConstants.DISABLE_STATUS);
-            if (ObjectUtils.isNull(dto.getPublishTime())) {
-                notice.setPublishTime(new Date());
+    /**
+     * 计算通知发送状态。只有发布权限可以立即发布或调整发布时间
+     */
+    private boolean prepareDelivery(NoticeDTO dto, Notice notice, Notice existing) {
+        notice.setTargetIds(buildTargetIdsString(notice.getTargetType(), dto.getTargetIds()));
+        notice.setStatus(CommonConstants.NORMAL_STATUS);
+
+        Date publishTime = dto.getPublishTime();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean canPublish = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> PUBLISH_PERMISSION.equals(authority.getAuthority()));
+        if (!canPublish) {
+            Date previous = existing == null ? null : existing.getPublishTime();
+            if (publishTime != null && !Objects.equals(previous, publishTime)) {
+                throw new BusinessException("无权设置通知发布时间");
             }
-            shouldPublish = true;
+            notice.setPublishTime(previous);
+            return false;
         }
 
-        String targetIdsString = buildTargetIdsString(notice.getTargetType(), dto.getTargetIds());
-        notice.setTargetIds(targetIdsString);
-
-        return shouldPublish;
+        Date now = new Date();
+        if (publishTime == null || !publishTime.after(now)) {
+            notice.setStatus(CommonConstants.DISABLE_STATUS);
+            notice.setPublishTime(now);
+            return true;
+        }
+        return false;
     }
 
     /**
