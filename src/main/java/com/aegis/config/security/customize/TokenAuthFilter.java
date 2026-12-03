@@ -3,11 +3,15 @@ package com.aegis.config.security.customize;
 import cn.hutool.core.util.StrUtil;
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.result.ResultCodeEnum;
+import com.aegis.modules.user.domain.entity.User;
+import com.aegis.modules.user.mapper.UserMapper;
 import com.aegis.utils.ResponseUtils;
 import com.aegis.utils.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.lang.NonNull;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,11 +30,14 @@ import java.io.IOException;
  * @author xuesong.lei
  * @since 2025-09-02
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TokenAuthFilter extends OncePerRequestFilter {
 
     private final TokenService tokenService;
+
+    private final UserMapper userMapper;
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
@@ -61,13 +68,25 @@ public class TokenAuthFilter extends OncePerRequestFilter {
                 return;
             }
 
-            SecurityContext context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(authentication);
-            SecurityContextHolder.setContext(context);
+            // 会话用于识别用户，接口权限和账号状态读取当前数据库记录
+            User user = userMapper.loadSessionUser(username);
+            if (user == null || !CommonConstants.NORMAL_STATUS.equals(user.getStatus())) {
+                ResponseUtils.writeError(response, ResultCodeEnum.NOT_LOGGED_IN);
+                return;
+            }
 
-            filterChain.doFilter(request, response);
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(new UsernamePasswordAuthenticationToken(username, null,
+                    new SecurityUser(user).getAuthorities()));
+            SecurityContextHolder.setContext(context);
         } catch (Exception e) {
+            log.error("读取会话或账号权限失败", e);
             ResponseUtils.writeError(response, ResultCodeEnum.NOT_LOGGED_IN);
+            return;
+        }
+
+        try {
+            filterChain.doFilter(request, response);
         } finally {
             SecurityContextHolder.clearContext();
             SecurityUtils.clearCurrentUser();

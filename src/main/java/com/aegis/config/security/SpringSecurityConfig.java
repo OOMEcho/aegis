@@ -1,5 +1,7 @@
 package com.aegis.config.security;
 
+import org.springframework.security.web.util.matcher.RegexRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import com.aegis.config.security.customize.TokenAuthFilter;
 import com.aegis.config.security.customize.MultiLoginAuthenticationFilter;
 import com.aegis.config.security.handler.*;
@@ -65,7 +67,12 @@ public class SpringSecurityConfig {
                         .authenticationEntryPoint(myAuthenticationEntryPoint)// 未登录处理
                         .accessDeniedHandler(myAccessDeniedHandler)// 无权限处理
                 )
-                .logout(logout -> logout.logoutSuccessHandler(myLogoutSuccessHandler))// 退出登录处理
+                .logout(logout -> logout.logoutRequestMatcher(new OrRequestMatcher(
+                                new RegexRequestMatcher("/logout", "POST"),
+                                request -> "POST".equals(request.getMethod())
+                                        && "/profile/refreshToken/logout".equals(request.getServletPath())
+                                        && "XMLHttpRequest".equals(request.getHeader("X-Requested-With"))))
+                        .logoutSuccessHandler(myLogoutSuccessHandler))
                 .addFilterBefore(tokenAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAt(multiLoginAuthenticationFilter(authenticationManager), UsernamePasswordAuthenticationFilter.class)
                 .addFilterAt(filterSecurityInterceptor(authenticationManager), FilterSecurityInterceptor.class)

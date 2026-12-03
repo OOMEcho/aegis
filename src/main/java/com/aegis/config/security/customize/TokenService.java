@@ -5,16 +5,18 @@ import com.aegis.utils.RedisUtils;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -26,6 +28,25 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class TokenService {
+
+    /**
+     * 检查会话反向索引后，在同一次 Redis 执行中撤销或轮换 Token
+     */
+    private static final DefaultRedisScript<Long> UPDATE_SESSION = new DefaultRedisScript<>("local access = redis.call('GET', KEYS[1]) "
+            + "local refresh = redis.call('GET', KEYS[2]) "
+            + "if ARGV[1] == 'access' and access ~= ARGV[2] then return 0 end "
+            + "if ARGV[1] == 'refresh' and refresh ~= ARGV[2] then return 0 end "
+            + "if access then redis.call('DEL', ARGV[3] .. access) end "
+            + "if refresh then redis.call('DEL', ARGV[4] .. refresh) end "
+            + "if ARGV[5] == '' then "
+            + "redis.call('DEL', KEYS[1], KEYS[2]) "
+            + "else "
+            + "redis.call('SET', ARGV[3] .. ARGV[5], ARGV[7], 'EX', ARGV[9]) "
+            + "redis.call('SET', KEYS[1], ARGV[5], 'EX', ARGV[9]) "
+            + "redis.call('SET', ARGV[4] .. ARGV[6], ARGV[8], 'EX', ARGV[10]) "
+            + "redis.call('SET', KEYS[2], ARGV[6], 'EX', ARGV[10]) "
+            + "end "
+            + "return 1 ", Long.class);
 
     private final RedisUtils redisUtils;
 
@@ -54,7 +75,6 @@ public class TokenService {
         String authorities = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.joining(","));
-
         return createSession(username, authorities);
     }
 
@@ -62,23 +82,30 @@ public class TokenService {
      * 根据用户名和权限字符串生成双 Token 并存入 Redis
      */
     public TokenResponse createSession(String username, String authorities) {
+        return replaceSession(username, authorities, "", "");
+    }
+
+    /**
+     * 仅允许当前 refresh token 轮换会话，并发请求中至多一个成功
+     */
+    public TokenResponse rotateSession(String username, String refreshToken, String authorities) {
+        return replaceSession(username, authorities, "refresh", refreshToken);
+    }
+
+    private TokenResponse replaceSession(String username, String authorities, String check, String expected) {
         String accessToken = UUID.randomUUID().toString();
         String refreshToken = UUID.randomUUID().toString();
+        boolean replaced = updateSession(username, check, expected, accessToken, refreshToken, authorities);
+        return replaced ? new TokenResponse(accessToken, refreshToken) : null;
+    }
 
-        // 存储 access token session：session:{accessToken} → username + authorities
-        String sessionValue = username + "|" + authorities;
-        redisUtils.set(RedisConstants.SESSION + accessToken, sessionValue, accessExpiration, TimeUnit.SECONDS);
-
-        // 用户 session 反向索引：user_session:{username} → accessToken
-        redisUtils.set(RedisConstants.USER_SESSION + username, accessToken, accessExpiration, TimeUnit.SECONDS);
-
-        // 存储 refresh token：refresh:{refreshToken} → username
-        redisUtils.set(RedisConstants.REFRESH + refreshToken, username, refreshExpiration, TimeUnit.SECONDS);
-
-        // 用户 refresh 反向索引：user_refresh:{username} → refreshToken
-        redisUtils.set(RedisConstants.USER_REFRESH + username, refreshToken, refreshExpiration, TimeUnit.SECONDS);
-
-        return new TokenResponse(accessToken, refreshToken);
+    private boolean updateSession(String username, String check, String expected,
+                                  String accessToken, String refreshToken, String authorities) {
+        Long result = redisUtils.execute(UPDATE_SESSION,
+                Arrays.asList(RedisConstants.USER_SESSION + username, RedisConstants.USER_REFRESH + username),
+                check, expected, RedisConstants.SESSION, RedisConstants.REFRESH, accessToken, refreshToken,
+                username + "|" + authorities, username, String.valueOf(accessExpiration), String.valueOf(refreshExpiration));
+        return Long.valueOf(1).equals(result);
     }
 
     /**
@@ -89,20 +116,16 @@ public class TokenService {
         if (sessionValue == null) {
             return null;
         }
-
         int separatorIndex = sessionValue.indexOf('|');
         if (separatorIndex < 0) {
             return null;
         }
-
         String username = sessionValue.substring(0, separatorIndex);
         String authoritiesStr = sessionValue.substring(separatorIndex + 1);
-
         List<GrantedAuthority> authorities = Arrays.stream(authoritiesStr.split(","))
                 .filter(str -> !str.trim().isEmpty())
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
-
         return new UsernamePasswordAuthenticationToken(username, null, authorities);
     }
 
@@ -122,42 +145,48 @@ public class TokenService {
     }
 
     /**
-     * 验证 refresh token 是否属于该用户的当前 refresh session
-     */
-    public boolean isCurrentRefreshToken(String refreshToken, String username) {
-        String currentRefresh = redisUtils.get(RedisConstants.USER_REFRESH + username);
-        return refreshToken.equals(currentRefresh);
-    }
-
-    /**
-     * 使用户的所有 token 立即失效
+     * 使用户的所有 Token 立即失效
      */
     public void invalidateSession(String username) {
-        String accessToken = redisUtils.get(RedisConstants.USER_SESSION + username);
-        if (accessToken != null) {
-            redisUtils.delete(RedisConstants.SESSION + accessToken);
-        }
-        redisUtils.delete(RedisConstants.USER_SESSION + username);
-
-        String refreshToken = redisUtils.get(RedisConstants.USER_REFRESH + username);
-        if (refreshToken != null) {
-            redisUtils.delete(RedisConstants.REFRESH + refreshToken);
-        }
-        redisUtils.delete(RedisConstants.USER_REFRESH + username);
+        updateSession(username, "", "", "", "", "");
     }
 
     /**
-     * 通过 access token 使 session 失效（用于登出）
+     * 密码变更成功提交后，使现有会话失效
+     */
+    public void invalidateSessionAfterCommit(String username) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            invalidateSession(username);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                invalidateSession(username);
+            }
+        });
+    }
+
+    /**
+     * 仅注销 access token 所属的当前会话
      */
     public String invalidateByAccessToken(String accessToken) {
-        String sessionValue = redisUtils.get(RedisConstants.SESSION + accessToken);
-        if (sessionValue == null) {
+        Authentication authentication = getAuthentication(accessToken);
+        if (authentication == null) {
             return null;
         }
+        String username = authentication.getName();
+        return updateSession(username, "access", accessToken, "", "", "") ? username : null;
+    }
 
-        String username = sessionValue.substring(0, sessionValue.indexOf('|'));
-        invalidateSession(username);
-        return username;
+    /**
+     * access token 过期后仍可通过 refresh token 注销当前会话
+     */
+    public void invalidateByRefreshToken(String refreshToken) {
+        String username = validateRefreshToken(refreshToken);
+        if (username != null) {
+            updateSession(username, "refresh", refreshToken, "", "", "");
+        }
     }
 
     /**

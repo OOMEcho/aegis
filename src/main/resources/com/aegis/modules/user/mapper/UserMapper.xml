@@ -43,7 +43,7 @@
         status,last_login_ip,last_login_time
     </sql>
 
-    <select id="loadUserByUsername" resultMap="SecurityUser">
+    <sql id="UserWithPermissions">
         SELECT u.id,
                u.username,
                u.PASSWORD,
@@ -55,8 +55,17 @@
                  LEFT JOIN t_role_permission rp ON rp.role_id = r.id
                  LEFT JOIN t_permission p ON p.perm_code = rp.perm_code AND p.deleted = 0 AND p.status = '0'
         WHERE u.deleted = 0
+    </sql>
+
+    <select id="loadUserByUsername" resultMap="SecurityUser">
+        <include refid="UserWithPermissions"/>
           AND (u.username = #{username}
             OR u.email = #{username}
             OR u.phone = #{username})
+    </select>
+
+    <select id="loadSessionUser" resultMap="SecurityUser">
+        <include refid="UserWithPermissions"/>
+          AND u.username = #{username}
     </select>
 </mapper>

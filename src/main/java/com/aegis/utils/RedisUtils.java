@@ -290,7 +290,7 @@ public final class RedisUtils {
     public void unlock(String key, String value) {
         // 使用 Lua 脚本保证原子性：只有持有锁的请求才能释放
         String script = "if redis.call('get', KEYS[1]) == ARGV[1] then " +
-                       "return redis.call('del', KEYS[1]) else return 0 end";
+                "return redis.call('del', KEYS[1]) else return 0 end";
         redisTemplate.execute(
                 new DefaultRedisScript<>(script, Long.class),
                 Collections.singletonList(key),
@@ -309,6 +309,13 @@ public final class RedisUtils {
      */
     public Long execute(RedisScript<Long> limitScript, List<String> keys, int count, int time) {
         return redisTemplate.execute(limitScript, keys, String.valueOf(count), String.valueOf(time));
+    }
+
+    /**
+     * 执行使用字符串参数的 Redis 脚本
+     */
+    public Long execute(RedisScript<Long> script, List<String> keys, String... args) {
+        return redisTemplate.execute(script, keys, (Object[]) args);
     }
 
     /**
