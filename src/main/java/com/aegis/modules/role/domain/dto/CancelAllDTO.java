@@ -23,5 +23,5 @@ public class CancelAllDTO {
 
     @NotNull(message = "用户组ID不能为空")
     @ApiModelProperty("用户组ID")
-    private List<Long> userIds;
+    private List<@NotNull(message = "用户ID不能为空") Long> userIds;
 }
