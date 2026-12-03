@@ -1,10 +1,5 @@
 package com.aegis.common.file.service.impl;
 
-import com.aliyun.oss.HttpMethod;
-import com.aliyun.oss.OSS;
-import com.aliyun.oss.OSSClientBuilder;
-import com.aliyun.oss.model.GeneratePresignedUrlRequest;
-import com.aliyun.oss.model.ObjectMetadata;
 import com.aegis.common.constant.FileConstants;
 import com.aegis.common.exception.BusinessException;
 import com.aegis.common.file.StoragePlatform;
@@ -12,6 +7,11 @@ import com.aegis.common.file.config.FileUploadProperties;
 import com.aegis.common.file.service.AbstractFileStorageService;
 import com.aegis.modules.file.domain.entity.FileMetadata;
 import com.aegis.modules.file.mapper.FileMetadataMapper;
+import com.aliyun.oss.HttpMethod;
+import com.aliyun.oss.OSS;
+import com.aliyun.oss.OSSClientBuilder;
+import com.aliyun.oss.model.GeneratePresignedUrlRequest;
+import com.aliyun.oss.model.ObjectMetadata;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -96,7 +96,18 @@ public class AliyunOssFileStorageServiceImpl extends AbstractFileStorageService 
     }
 
     @Override
-    public String generatePresignedUploadUrl(String filePath, Duration expiration) {
+    public StoredObject stat(String filePath) {
+        try {
+            ObjectMetadata metadata = getOssClient().getObjectMetadata(config.getBucketName(), filePath);
+            return new StoredObject(metadata.getContentLength(), metadata.getContentType());
+        } catch (Exception e) {
+            log.warn("读取上传对象元数据失败: {}", filePath, e);
+            throw new BusinessException("文件不存在或上传未完成");
+        }
+    }
+
+    @Override
+    public String generatePresignedUploadUrl(String filePath, Duration expiration, String contentType) {
         try {
             Date expirationDate = new Date(System.currentTimeMillis() + expiration.toMillis());
             GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
@@ -105,7 +116,7 @@ public class AliyunOssFileStorageServiceImpl extends AbstractFileStorageService 
                     HttpMethod.PUT
             );
             request.setExpiration(expirationDate);
-            request.setContentType("application/octet-stream");
+            request.setContentType(contentType);
 
             return getOssClient().generatePresignedUrl(request).toString();
         } catch (Exception e) {

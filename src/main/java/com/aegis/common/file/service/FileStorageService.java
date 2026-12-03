@@ -35,9 +35,36 @@ public interface FileStorageService {
     boolean exists(String filePath);
 
     /**
+     * 查询存储对象的实际大小和 Content-Type，供预签名上传确认使用
+     */
+    default StoredObject stat(String filePath) {
+        throw new UnsupportedOperationException("当前存储不支持预签名上传确认");
+    }
+
+    final class StoredObject {
+
+        private final long size;
+
+        private final String contentType;
+
+        public StoredObject(long size, String contentType) {
+            this.size = size;
+            this.contentType = contentType;
+        }
+
+        public long getSize() {
+            return size;
+        }
+
+        public String getContentType() {
+            return contentType;
+        }
+    }
+
+    /**
      * 生成预签名URL（用于直接上传到云存储）
      */
-    String generatePresignedUploadUrl(String filePath, Duration expiration);
+    String generatePresignedUploadUrl(String filePath, Duration expiration, String contentType);
 
     /**
      * 获取文件的临时下载链接
