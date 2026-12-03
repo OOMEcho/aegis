@@ -87,6 +87,23 @@ public class UserDataAccess {
     }
 
     /**
+     * 敏感操作还要求操作者能够覆盖目标账号的当前权限
+     */
+    public void checkSensitiveTarget(User target, DataPermissionContext scope) {
+        if (CommonConstants.SUPER_ADMIN_ID.equals(scope.getUserId())) {
+            return;
+        }
+        List<String> targetPermissions = permissionMapper.selectPermCodesByUserId(target.getId());
+        if (targetPermissions.isEmpty()) {
+            return;
+        }
+        Set<String> operatorPermissions = Set.copyOf(permissionMapper.selectPermCodesByUserId(scope.getUserId()));
+        if (!operatorPermissions.containsAll(targetPermissions)) {
+            throw new BusinessException("无权对该账号执行敏感操作");
+        }
+    }
+
+    /**
      * 校验新增用户或调部门时的目标部门
      *
      * @param deptId 目标部门ID

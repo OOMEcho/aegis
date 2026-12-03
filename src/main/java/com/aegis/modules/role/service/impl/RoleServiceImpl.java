@@ -150,6 +150,11 @@ public class RoleServiceImpl implements RoleService {
         }
         checkIsAdminRole(existingRole.getRoleCode());
 
+        // 状态和数据范围统一由各自的授权入口维护
+        role.setStatus(null);
+        role.setDataScope(null);
+        role.setDeptCheckStrictly(null);
+
         // 检查角色名称是否存在
         checkSameRoleName(role);
 
