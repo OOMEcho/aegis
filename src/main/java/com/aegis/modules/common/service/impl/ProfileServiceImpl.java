@@ -316,17 +316,22 @@ public class ProfileServiceImpl implements ProfileService {
             throw new BusinessException("旧密码错误");
         }
 
-        if (SecurityUtils.matchesPassword(RsaUtils.decryptByPrivateKey(dto.getPassword()), password)) {
+        // 校验解密后的新密码，避免对 RSA 密文应用明文长度限制
+        String newPassword = RsaUtils.decryptByPrivateKey(dto.getPassword());
+        if (newPassword.length() < 8 || newPassword.length() > 16) {
+            throw new BusinessException("密码长度必须在8到16个字符之间");
+        }
+        if (SecurityUtils.matchesPassword(newPassword, password)) {
             throw new BusinessException("新密码不能与旧密码相同");
         }
 
-        if (!RsaUtils.decryptByPrivateKey(dto.getPassword()).equals(RsaUtils.decryptByPrivateKey(dto.getConfirmPassword()))) {
+        if (!newPassword.equals(RsaUtils.decryptByPrivateKey(dto.getConfirmPassword()))) {
             throw new BusinessException("两次密码不一致");
         }
 
         User user = new User();
         user.setId(SecurityUtils.getUserId());
-        user.setPassword(SecurityUtils.encryptPassword(RsaUtils.decryptByPrivateKey(dto.getPassword())));
+        user.setPassword(SecurityUtils.encryptPassword(newPassword));
         userMapper.updateById(user);
         tokenService.invalidateSessionAfterCommit(currentUser.getUsername());
 
