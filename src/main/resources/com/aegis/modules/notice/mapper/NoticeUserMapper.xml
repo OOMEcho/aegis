@@ -41,7 +41,8 @@
         AND deleted = 0
     </select>
 
-    <select id="pageList" resultType="com.aegis.modules.notice.domain.vo.NoticeVO">
+    <!-- 我的通知列表和详情共用收件人及发布状态条件 -->
+    <sql id="ReceivedNoticeQuery">
         SELECT n.id             as id,
                n.notice_title   as noticeTitle,
                n.notice_type    as noticeType,
@@ -54,6 +55,16 @@
         WHERE nu.user_id = #{userId}
           AND n.deleted = 0
           AND n.status = '1'
+    </sql>
+
+    <select id="selectReceivedNotice" resultType="com.aegis.modules.notice.domain.vo.NoticeVO">
+        <include refid="ReceivedNoticeQuery"/>
+          AND n.id = #{noticeId}
+        FOR UPDATE
+    </select>
+
+    <select id="pageList" resultType="com.aegis.modules.notice.domain.vo.NoticeVO">
+        <include refid="ReceivedNoticeQuery"/>
         <if test="dto.noticeTitle != null and dto.noticeTitle != ''">
             AND n.notice_title LIKE CONCAT('%', #{dto.noticeTitle}, '%')
         </if>
