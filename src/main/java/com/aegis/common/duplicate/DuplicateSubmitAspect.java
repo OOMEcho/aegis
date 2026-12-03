@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import javax.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -42,44 +43,41 @@ public class DuplicateSubmitAspect {
 
     @Around("pointcut()")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
+        HttpServletRequest request = RequestUtils.getRequest();
+        if (request == null) {
+            return joinPoint.proceed();
+        }
+
+        Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
+        PreventDuplicateSubmit annotation = method.getAnnotation(PreventDuplicateSubmit.class);
+        String redisKey = buildRedisKey(request, method, annotation, joinPoint.getArgs());
+        String owner = UUID.randomUUID().toString();
+
+        // 原子设置防重标记，避免并发请求都通过前置检查
         try {
-            HttpServletRequest request = RequestUtils.getRequest();
-            if (request == null) {
-                log.warn("无法获取HTTP请求，跳过防重复检查");
-                return joinPoint.proceed();
-            }
-
-            Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
-            PreventDuplicateSubmit annotation = method.getAnnotation(PreventDuplicateSubmit.class);
-
-            String redisKey = buildRedisKey(request, method, annotation, joinPoint.getArgs());
-
-            // 检查是否重复提交
-            if (isRepeatSubmit(redisKey)) {
+            if (!redisUtils.tryLock(redisKey, owner, annotation.expireSeconds(), TimeUnit.SECONDS)) {
                 throw new BusinessException(annotation.message());
             }
-
-            // 设置防重复标记
-            setRepeatFlag(redisKey, annotation);
-
-            try {
-                // 执行原方法
-                return joinPoint.proceed();
-            } catch (BusinessException e) {
-                // 业务异常不清理缓存，避免恶意重试
-                throw e;
-            } catch (Exception e) {
-                // 系统异常清理缓存，允许重试
-                clearRepeatFlag(redisKey);
-                throw e;
-            }
-
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.error("防重复提交检查异常", e);
-            // Redis异常时不影响业务执行
+            log.error("设置防重复标记失败: {}", redisKey, e);
+            throw BusinessException.of(ResultCodeEnum.ERROR);
+        }
+
+        try {
             return joinPoint.proceed();
+        } catch (BusinessException e) {
+            // 业务异常保留标记，避免连续提交
+            throw e;
+        } catch (Throwable e) {
+            // 系统异常允许用户重新提交，只清理本次请求持有的标记
+            try {
+                redisUtils.unlock(redisKey, owner);
+            } catch (Exception cleanupError) {
+                log.error("清理防重复标记失败: {}", redisKey, cleanupError);
+            }
+            throw e;
         }
     }
 
@@ -106,45 +104,6 @@ public class DuplicateSubmitAspect {
         keyBuilder.append(getMethodSign(method, args));
 
         return keyBuilder.toString();
-    }
-
-    /**
-     * 检查是否重复提交
-     */
-    private boolean isRepeatSubmit(String redisKey) {
-        try {
-            return redisUtils.hasKey(redisKey);
-        } catch (Exception e) {
-            log.error("检查重复提交状态失败: {}", redisKey, e);
-            // Redis异常时放行，避免影响业务
-            return false;
-        }
-    }
-
-    /**
-     * 设置防重复标记
-     */
-    private void setRepeatFlag(String redisKey, PreventDuplicateSubmit annotation) {
-        try {
-            redisUtils.set(redisKey, System.currentTimeMillis(),
-                    annotation.expireSeconds(), TimeUnit.SECONDS);
-        } catch (Exception e) {
-            log.error("设置防重复标记失败: {}", redisKey, e);
-            // 设置失败时抛出异常，避免防重复失效
-            throw BusinessException.of(ResultCodeEnum.ERROR);
-        }
-    }
-
-    /**
-     * 清理防重复标记
-     */
-    private void clearRepeatFlag(String redisKey) {
-        try {
-            redisUtils.delete(redisKey);
-        } catch (Exception e) {
-            log.error("清理防重复标记失败: {}", redisKey, e);
-            // 清理失败不影响主流程
-        }
     }
 
     /**
