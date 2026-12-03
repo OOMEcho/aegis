@@ -1,6 +1,8 @@
 package com.aegis.modules.user.service.impl;
 
 import com.aegis.common.constant.CommonConstants;
+import com.aegis.common.datascope.DataPermissionContext;
+import com.aegis.common.datascope.DataPermissionHandler;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.common.exception.BusinessException;
 import com.aegis.modules.dept.domain.entity.Dept;
@@ -12,6 +14,7 @@ import com.aegis.modules.user.domain.vo.UserVO;
 import com.aegis.modules.user.mapper.UserMapper;
 import com.aegis.modules.user.mapper.UserRoleMapper;
 import com.aegis.modules.user.service.UserConvert;
+import com.aegis.modules.user.service.UserDataAccess;
 import com.aegis.modules.user.service.UserService;
 import com.aegis.utils.PageUtils;
 import com.aegis.config.security.customize.TokenService;
@@ -23,9 +26,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -48,9 +53,14 @@ public class UserServiceImpl implements UserService {
 
     private final TokenService tokenService;
 
+    private final DataPermissionHandler dataPermissionHandler;
+
+    private final UserDataAccess userDataAccess;
+
     @Override
     public PageVO<UserVO> pageList(UserDTO dto) {
-        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        // 先限制当前用户的可见范围，再追加页面筛选条件，分页总数使用同一范围
+        LambdaQueryWrapper<User> queryWrapper = userDataAccess.query(dataPermissionHandler.getCurrentUserDataPermission());
 
         queryWrapper.like(StringUtils.isNotBlank(dto.getNickname()), User::getNickname, dto.getNickname())
                 .like(StringUtils.isNotBlank(dto.getUsername()), User::getUsername, dto.getUsername())
@@ -75,7 +85,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserVO detail(Long id) {
-        User user = userMapper.selectById(id);
+        User user = userMapper.selectOne(userDataAccess.query(dataPermissionHandler.getCurrentUserDataPermission())
+                .eq(User::getId, id));
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
@@ -90,30 +101,20 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String updateStatus(Long id) {
-        checkUserAllowed(id);
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        User user = userDataAccess.getForUpdate(id, scope);
+        user.setStatus(CommonConstants.NORMAL_STATUS.equals(user.getStatus())
+                ? CommonConstants.DISABLE_STATUS : CommonConstants.NORMAL_STATUS);
+        userMapper.updateById(user);
 
-        checkCurrentUserAllowed(id);
-
-        User user = userMapper.selectById(id);
-        if (ObjectUtils.isNotNull(user)) {
-            if (CommonConstants.NORMAL_STATUS.equals(user.getStatus())) {
-                user.setStatus(CommonConstants.DISABLE_STATUS);
-            } else {
-                user.setStatus(CommonConstants.NORMAL_STATUS);
-            }
-
-            userMapper.updateById(user);
-
-        }
         return CommonConstants.SUCCESS_MESSAGE;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
-        checkUserAllowed(id);
-
-        checkCurrentUserAllowed(id);
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        userDataAccess.getForUpdate(id, scope);
 
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, id));
 
@@ -125,6 +126,10 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String add(UserDTO dto) {
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        userDataAccess.checkDepartment(dto.getDeptId(), scope);
+        Set<Long> roleIds = requestedRoles(dto.getRoleIds());
+        userDataAccess.checkRoleChanges(scope, roleIds, Set.of());
 
         LambdaQueryWrapper<User> userQueryWrapper = new LambdaQueryWrapper<>();
         userQueryWrapper.and(w -> {
@@ -145,7 +150,7 @@ public class UserServiceImpl implements UserService {
         user.setCreateBy(SecurityUtils.getUserId());
         userMapper.insert(user);
 
-        insertUserRole(user.getId(), dto.getRoleIds());
+        insertUserRole(user.getId(), roleIds);
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -155,9 +160,12 @@ public class UserServiceImpl implements UserService {
     public String update(UserDTO dto) {
         dto.setUsername(null);
 
-        checkCurrentUserAllowed(dto.getId());
-
-        checkUserAllowed(dto.getId());
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        // 校验并锁定目标用户，调部门时还要校验新部门
+        User existing = userDataAccess.getForUpdate(dto.getId(), scope);
+        if (dto.getDeptId() != null && !Objects.equals(dto.getDeptId(), existing.getDeptId())) {
+            userDataAccess.checkDepartment(dto.getDeptId(), scope);
+        }
 
         User user = userConvert.toUser(dto);
 
@@ -192,9 +200,10 @@ public class UserServiceImpl implements UserService {
         }
         userMapper.updateById(user);
 
-        userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, dto.getId()));
-
-        insertUserRole(dto.getId(), dto.getRoleIds());
+        // 未传角色列表时保留原角色，显式传空列表时撤销现有角色
+        if (dto.getRoleIds() != null) {
+            updateUserRoles(dto.getId(), requestedRoles(dto.getRoleIds()), scope);
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -202,9 +211,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String resetPassword(Long id) {
-        checkUserAllowed(id);
-
-        checkCurrentUserAllowed(id);
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        userDataAccess.getForUpdate(id, scope);
 
         User user = new User();
         user.setId(id);
@@ -218,40 +226,67 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String kick(Long id) {
-        checkUserAllowed(id);
-
-        checkCurrentUserAllowed(id);
-
-        User user = userMapper.selectById(id);
-        if (user == null) {
-            return CommonConstants.SUCCESS_MESSAGE;
-        }
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        User user = userDataAccess.getForUpdate(id, scope);
 
         tokenService.invalidateSession(user.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
 
-    private void insertUserRole(Long userId, List<Long> roleIds) {
-        if (ObjectUtils.isNotEmpty(roleIds)) {
-            for (Long roleId : roleIds) {
-                UserRole userRole = new UserRole();
-                userRole.setUserId(userId);
-                userRole.setRoleId(roleId);
-                userRoleMapper.insert(userRole);
-            }
+    /**
+     * 校验并去重请求中的角色ID
+     *
+     * @param roleIds 请求中的角色ID列表
+     * @return 去重后的角色ID集合
+     */
+    private Set<Long> requestedRoles(List<Long> roleIds) {
+        if (roleIds == null) {
+            return Set.of();
         }
+        if (roleIds.stream().anyMatch(Objects::isNull)) {
+            throw new BusinessException("角色ID不能为空");
+        }
+        return new HashSet<>(roleIds);
     }
 
-    private void checkCurrentUserAllowed(Long id) {
-        if (SecurityUtils.getUserId().equals(id)) {
-            throw new BusinessException("当前用户不允许操作");
+    /**
+     * 按新增和撤销差量更新用户角色
+     *
+     * @param userId 目标用户ID
+     * @param requested 请求保存的角色ID集合
+     * @param scope 当前用户的数据权限上下文
+     */
+    private void updateUserRoles(Long userId, Set<Long> requested, DataPermissionContext scope) {
+        Set<Long> current = userRoleMapper.selectList(new LambdaQueryWrapper<UserRole>()
+                        .eq(UserRole::getUserId, userId).last("FOR UPDATE")).stream()
+                .map(UserRole::getRoleId)
+                .collect(Collectors.toSet());
+        Set<Long> added = new HashSet<>(requested);
+        added.removeAll(current);
+        Set<Long> removed = new HashSet<>(current);
+        removed.removeAll(requested);
+
+        userDataAccess.checkRoleChanges(scope, added, removed);
+        if (!removed.isEmpty()) {
+            userRoleMapper.delete(new LambdaQueryWrapper<UserRole>()
+                    .eq(UserRole::getUserId, userId).in(UserRole::getRoleId, removed));
         }
+        insertUserRole(userId, added);
     }
 
-    private void checkUserAllowed(Long id) {
-        if (CommonConstants.SUPER_ADMIN_ID.equals(id)) {
-            throw new BusinessException("超级管理员不允许操作");
+    /**
+     * 新增用户与角色的关联
+     *
+     * @param userId 目标用户ID
+     * @param roleIds 待新增的角色ID集合
+     */
+    private void insertUserRole(Long userId, Set<Long> roleIds) {
+        for (Long roleId : roleIds) {
+            UserRole userRole = new UserRole();
+            userRole.setUserId(userId);
+            userRole.setRoleId(roleId);
+            userRoleMapper.insert(userRole);
         }
     }
 

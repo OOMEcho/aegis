@@ -1,6 +1,8 @@
 package com.aegis.modules.role.service.impl;
 
 import com.aegis.common.constant.CommonConstants;
+import com.aegis.common.datascope.DataPermissionContext;
+import com.aegis.common.datascope.DataPermissionHandler;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.common.exception.BusinessException;
 import com.aegis.modules.dept.domain.dto.DeptDTO;
@@ -19,6 +21,7 @@ import com.aegis.modules.role.service.RoleService;
 import com.aegis.modules.user.domain.entity.UserRole;
 import com.aegis.modules.user.domain.vo.UserVO;
 import com.aegis.modules.user.mapper.UserRoleMapper;
+import com.aegis.modules.user.service.UserDataAccess;
 import com.aegis.utils.PageUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -30,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 角色业务实现层
@@ -52,6 +57,10 @@ public class RoleServiceImpl implements RoleService {
     private final RoleConvert roleConvert;
 
     private final DeptService deptService;
+
+    private final DataPermissionHandler dataPermissionHandler;
+
+    private final UserDataAccess userDataAccess;
 
     @Override
     public PageVO<RoleVO> pageList(RoleDTO dto) {
@@ -194,17 +203,20 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public PageVO<UserVO> allocatedList(UserAndRoleQueryDTO dto) {
-        return PageUtils.of(dto).paging(roleMapper.allocatedList(dto));
+        return PageUtils.of(dto).paging(roleMapper.allocatedList(dto, dataPermissionHandler.getCurrentUserDataPermission()));
     }
 
     @Override
     public PageVO<UserVO> unallocatedList(UserAndRoleQueryDTO dto) {
-        return PageUtils.of(dto).paging(roleMapper.unallocatedList(dto));
+        return PageUtils.of(dto).paging(roleMapper.unallocatedList(dto, dataPermissionHandler.getCurrentUserDataPermission()));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String cancel(CancelDTO dto) {
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        userDataAccess.checkRoleChanges(scope, Set.of(), Set.of(dto.getRoleId()));
+        userDataAccess.getForUpdate(dto.getUserId(), scope);
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>()
                 .eq(UserRole::getRoleId, dto.getRoleId())
                 .eq(UserRole::getUserId, dto.getUserId()));
@@ -215,6 +227,12 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String cancelAll(CancelAllDTO dto) {
+        if (dto.getUserIds().isEmpty()) {
+            return CommonConstants.SUCCESS_MESSAGE;
+        }
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        userDataAccess.checkRoleChanges(scope, Set.of(), Set.of(dto.getRoleId()));
+        lockUsers(dto.getUserIds(), scope);
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>()
                 .eq(UserRole::getRoleId, dto.getRoleId())
                 .in(UserRole::getUserId, dto.getUserIds()));
@@ -225,8 +243,22 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String selectAll(CancelAllDTO dto) {
+        if (dto.getUserIds().isEmpty()) {
+            return CommonConstants.SUCCESS_MESSAGE;
+        }
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        userDataAccess.checkRoleChanges(scope, Set.of(dto.getRoleId()), Set.of());
+        lockUsers(dto.getUserIds(), scope);
         List<UserRole> userRoleList = new ArrayList<>();
-        for (Long userId : dto.getUserIds()) {
+        // 跳过已分配的用户，重复提交时避免插入重复的角色关联
+        Set<Long> assigned = userRoleMapper.selectList(new LambdaQueryWrapper<UserRole>()
+                        .eq(UserRole::getRoleId, dto.getRoleId()).in(UserRole::getUserId, dto.getUserIds())
+                        .last("FOR UPDATE"))
+                .stream().map(UserRole::getUserId).collect(Collectors.toSet());
+        for (Long userId : dto.getUserIds().stream().distinct().toList()) {
+            if (assigned.contains(userId)) {
+                continue;
+            }
             UserRole userRole = new UserRole();
             userRole.setUserId(userId);
             userRole.setRoleId(dto.getRoleId());
@@ -237,6 +269,16 @@ public class RoleServiceImpl implements RoleService {
         }
 
         return CommonConstants.SUCCESS_MESSAGE;
+    }
+
+    /**
+     * 按用户ID顺序校验并锁定批量授权或撤销的目标用户
+     *
+     * @param userIds 目标用户ID列表
+     * @param scope 当前用户的数据权限上下文
+     */
+    private void lockUsers(List<Long> userIds, DataPermissionContext scope) {
+        userIds.stream().distinct().sorted().forEach(id -> userDataAccess.getForUpdate(id, scope));
     }
 
     @Override

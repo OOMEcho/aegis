@@ -19,17 +19,25 @@ public class DataPermissionContext {
     private Long userId;
 
     /**
-     * 部门ID
+     * 是否拥有全部数据权限
      */
-    private Long deptId;
+    private boolean all;
+    /**
+     * 是否可以访问归属于当前用户的数据
+     */
+    private boolean self;
+    /**
+     * 所有启用角色授权的部门ID集合
+     */
+    private Set<Long> deptIds = Set.of();
 
     /**
-     * 数据范围
+     * 判断目标部门是否在授权范围内
+     *
+     * @param deptId 目标部门ID，为空表示未分配部门
+     * @return 是否允许操作目标部门
      */
-    private String dataScope;
-
-    /**
-     * 自定义部门ID集合
-     */
-    private Set<Long> deptIds;
+    public boolean allowsDepartment(Long deptId) {
+        return all || (deptId != null && deptIds.contains(deptId));
+    }
 }

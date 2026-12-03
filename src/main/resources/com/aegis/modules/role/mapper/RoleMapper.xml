@@ -27,24 +27,46 @@
         data_scope,dept_check_strictly,status
     </sql>
 
+    <!-- 查询启用角色授权的自定义部门，排除已删除的部门 -->
     <select id="getCustomDeptIds" resultType="java.lang.Long">
         SELECT DISTINCT rd.dept_id
         FROM t_role_dept rd
+                 INNER JOIN t_dept d ON d.id = rd.dept_id AND d.deleted = 0
                  INNER JOIN t_role r ON rd.role_id = r.id
                  INNER JOIN t_user_role ur ON r.id = ur.role_id
         WHERE ur.user_id = #{userId}
           AND r.data_scope = '2'
+          AND r.status = '0'
           AND r.deleted = 0
     </select>
 
-    <select id="getHighestDataScope" resultType="java.lang.String">
-        SELECT MIN(r.data_scope)
+    <select id="getEnabledUserRoles" resultMap="BaseResultMap">
+        SELECT r.id, r.role_code, r.data_scope
         FROM t_role r
                  INNER JOIN t_user_role ur ON r.id = ur.role_id
         WHERE ur.user_id = #{userId}
           AND r.deleted = 0
           AND r.status = '0'
     </select>
+
+    <!-- 已分配和未分配用户列表使用同一数据范围，部门和本人范围取并集 -->
+    <sql id="userDataScope">
+        <if test="!scope.all">
+            AND (
+                <choose>
+                    <when test="!scope.deptIds.isEmpty()">
+                        u.dept_id IN
+                        <foreach collection="scope.deptIds" item="deptId" open="(" separator="," close=")">
+                            #{deptId}
+                        </foreach>
+                        <if test="scope.self">OR u.id = #{scope.userId}</if>
+                    </when>
+                    <when test="scope.self">u.id = #{scope.userId}</when>
+                    <otherwise>1 = 0</otherwise>
+                </choose>
+            )
+        </if>
+    </sql>
 
     <select id="allocatedList" resultType="com.aegis.modules.user.domain.vo.UserVO">
         SELECT u.id              AS id,
@@ -62,6 +84,7 @@
                  INNER JOIN t_role r ON r.id = ur.role_id
         WHERE u.deleted = 0
           AND r.id = #{dto.roleId}
+        <include refid="userDataScope"/>
         <if test="dto.username != null and dto.username != ''">
             and u.username like concat('%',#{dto.username},'%')
         </if>
@@ -88,6 +111,7 @@
                            ON ur_target.user_id = u.id AND ur_target.role_id = #{dto.roleId}
         WHERE u.deleted = 0
           AND ur_target.user_id IS NULL
+        <include refid="userDataScope"/>
         <if test="dto.username != null and dto.username != ''">
             and u.username like concat('%',#{dto.username},'%')
         </if>

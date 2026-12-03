@@ -1,7 +1,6 @@
 package com.aegis.common.datascope;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Component;
  * @author xuesong.lei
  * @since 2025-09-11
  */
-@Slf4j
 @Aspect
 @Component
 @RequiredArgsConstructor
@@ -31,28 +29,21 @@ public class DataPermissionAspect {
             return joinPoint.proceed();
         }
 
+        // 保存外层权限上下文，计算当前范围时避免把外层条件加到权限查询上
+        DataPermissionContextHolder.DataPermissionInfo previous = DataPermissionContextHolder.get();
+        DataPermissionContextHolder.clear();
         try {
-            // 获取当前用户的数据权限上下文
+            // 获取当前用户的数据权限范围，并将其交给同一线程中的 SQL 拦截器
             DataPermissionContext context = dataPermissionHandler.getCurrentUserDataPermission();
-            if (context == null) {
-                return joinPoint.proceed();
-            }
-
-            // 将数据权限信息设置到线程本地变量
             DataPermissionContextHolder.set(context, dataPermission);
-
-            // 执行目标方法
-            return joinPoint.proceed();
-
-        } catch (Exception e) {
-            log.error("应用数据权限时发生错误，方法: {}", joinPoint.getSignature().toShortString(), e);
-            // 出错时也要执行原方法，避免业务中断
+            // 执行目标方法，异常交给调用方处理
             return joinPoint.proceed();
         } finally {
-            // 清除线程本地变量，避免内存泄漏
-            DataPermissionContextHolder.clear();
-            if (log.isTraceEnabled()) {
-                log.trace("清除数据权限上下文，方法: {}", joinPoint.getSignature().toShortString());
+            // 退出内层调用时恢复外层权限，最外层调用结束时清除线程变量
+            if (previous == null) {
+                DataPermissionContextHolder.clear();
+            } else {
+                DataPermissionContextHolder.set(previous.getContext(), previous.getAnnotation());
             }
         }
     }
