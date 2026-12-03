@@ -41,6 +41,15 @@ public interface NoticeUserMapper extends BaseMapper<NoticeUser> {
     List<Long> selectUserIdsByDeptIds(List<Long> ids);
 
     /**
+     * 查询并锁定当前用户收到的已发布通知
+     *
+     * @param noticeId 通知ID
+     * @param userId 用户ID
+     * @return 通知详情
+     */
+    NoticeVO selectReceivedNotice(@Param("noticeId") Long noticeId, @Param("userId") Long userId);
+
+    /**
      * 分页查询通知公告列表
      *
      * @param dto    查询参数
