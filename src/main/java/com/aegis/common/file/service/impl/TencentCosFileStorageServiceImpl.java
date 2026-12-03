@@ -107,7 +107,18 @@ public class TencentCosFileStorageServiceImpl extends AbstractFileStorageService
     }
 
     @Override
-    public String generatePresignedUploadUrl(String filePath, Duration expiration) {
+    public StoredObject stat(String filePath) {
+        try {
+            var metadata = getCosClient().getObjectMetadata(config.getBucketName(), filePath);
+            return new StoredObject(metadata.getContentLength(), metadata.getContentType());
+        } catch (Exception e) {
+            log.warn("读取上传对象元数据失败: {}", filePath, e);
+            throw new BusinessException("文件不存在或上传未完成");
+        }
+    }
+
+    @Override
+    public String generatePresignedUploadUrl(String filePath, Duration expiration, String contentType) {
         try {
             Date expirationDate = new Date(System.currentTimeMillis() + expiration.toMillis());
             GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
@@ -116,7 +127,7 @@ public class TencentCosFileStorageServiceImpl extends AbstractFileStorageService
                     HttpMethodName.PUT
             );
             request.setExpiration(expirationDate);
-            request.setContentType("application/octet-stream");
+            request.setContentType(contentType);
 
             return getCosClient().generatePresignedUrl(request).toString();
         } catch (Exception e) {

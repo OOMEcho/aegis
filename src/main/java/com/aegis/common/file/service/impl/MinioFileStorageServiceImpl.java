@@ -106,7 +106,19 @@ public class MinioFileStorageServiceImpl extends AbstractFileStorageService {
     }
 
     @Override
-    public String generatePresignedUploadUrl(String filePath, Duration expiration) {
+    public StoredObject stat(String filePath) {
+        try {
+            var metadata = getMinioClient().statObject(StatObjectArgs.builder()
+                    .bucket(config.getBucketName()).object(filePath).build());
+            return new StoredObject(metadata.size(), metadata.contentType());
+        } catch (Exception e) {
+            log.warn("读取上传对象元数据失败: {}", filePath, e);
+            throw new BusinessException("文件不存在或上传未完成");
+        }
+    }
+
+    @Override
+    public String generatePresignedUploadUrl(String filePath, Duration expiration, String contentType) {
         try {
             return getMinioClient().getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()

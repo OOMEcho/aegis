@@ -17,6 +17,7 @@ import com.aegis.modules.file.domain.entity.FileMetadata;
 import com.aegis.modules.file.mapper.FileMetadataMapper;
 import com.aegis.modules.file.service.FileService;
 import com.aegis.utils.PageUtils;
+import com.aegis.utils.RedisUtils;
 import com.aegis.utils.ResponseUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -26,6 +27,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.servlet.ServletOutputStream;
@@ -33,8 +36,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.InputStream;
+import java.net.URLConnection;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -48,7 +53,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FileServiceImpl implements FileService {
 
+    private static final String PRESIGNED_UPLOAD = "file:presigned:upload:";
+
     private final FileStorageServiceFactory fileStorageServiceFactory;
+
+    private final RedisUtils redisUtils;
 
     private final FileMetadataMapper fileMetadataMapper;
 
@@ -183,6 +192,13 @@ public class FileServiceImpl implements FileService {
             throw new BusinessException("文件不存在");
         }
 
+        // CDN 和流式预览使用同样的图片类型限制
+        String suffix = FileConstants.normalizeExtension(fileMetadata.getSuffix());
+        String contentType = FileConstants.getImageContentType(suffix);
+        if (StrUtil.isBlank(contentType)) {
+            throw new BusinessException("不支持预览的文件类型");
+        }
+
         String cdnAccessUrl = buildCdnAccessUrl(fileMetadata);
         if (StrUtil.isNotBlank(cdnAccessUrl)) {
             try {
@@ -191,15 +207,6 @@ public class FileServiceImpl implements FileService {
             } catch (Exception e) {
                 log.warn("预览重定向到CDN失败，回退流式输出, id={}", id, e);
             }
-        }
-
-        String suffix = FileConstants.normalizeExtension(fileMetadata.getSuffix());
-        if (!FileConstants.isImageExtension(suffix)) {
-            throw new BusinessException("不支持预览的文件类型");
-        }
-        String contentType = FileConstants.getImageContentType(suffix);
-        if (StrUtil.isBlank(contentType)) {
-            throw new BusinessException("不支持预览的文件类型");
         }
 
         StoragePlatform platform;
@@ -256,12 +263,23 @@ public class FileServiceImpl implements FileService {
         String filePath = buildFilePath(directory, fileName);
         Duration expiration = Duration.ofMinutes(10); // 10分钟过期
 
-        String presignedUrl = storageService.generatePresignedUploadUrl(filePath, expiration);
+        // 签名端和浏览器上传使用同一个 Content-Type，避免对象存储拒绝签名
+        String imageType = FileConstants.getImageContentType(FileUtil.extName(fileName));
+        String contentType = imageType != null ? imageType
+                : StrUtil.blankToDefault(URLConnection.guessContentTypeFromName(fileName), "application/octet-stream");
+        String presignedUrl = storageService.generatePresignedUploadUrl(filePath, expiration, contentType);
+        if (StrUtil.isNotBlank(presignedUrl)) {
+            // 确认入库时校验原上传人及签发时使用的平台
+            redisUtils.set(PRESIGNED_UPLOAD + filePath,
+                    SecurityUtils.getUserId() + ":" + fileUploadProperties.getPlatform().name(),
+                    expiration.toSeconds(), TimeUnit.SECONDS);
+        }
 
         Map<String, String> response = new HashMap<>();
         response.put("uploadUrl", presignedUrl);
         response.put("filePath", filePath);
-        response.put("expiresIn", "600"); // 秒
+        response.put("contentType", contentType);
+        response.put("expiresIn", String.valueOf(expiration.toSeconds())); // 秒
         return response;
     }
 
@@ -269,45 +287,73 @@ public class FileServiceImpl implements FileService {
     @Transactional(rollbackFor = Exception.class)
     public FileMetadata completePresignedUpload(PresignedUploadCompleteDTO dto) {
         String filePath = dto.getFilePath().trim();
+        Long userId = SecurityUtils.getUserId();
+        String ticket = redisUtils.get(PRESIGNED_UPLOAD + filePath);
 
-        LambdaQueryWrapper<FileMetadata> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(FileMetadata::getFilePath, filePath);
-        FileMetadata existed = fileMetadataMapper.selectOne(queryWrapper);
-        if (ObjectUtils.isNotNull(existed)) {
-            populateAccessUrl(existed);
-            return existed;
+        FileMetadata existing = fileMetadataMapper.selectOne(new LambdaQueryWrapper<FileMetadata>()
+                .eq(FileMetadata::getFilePath, filePath));
+        if (existing != null) {
+            if (!userId.equals(existing.getCreateBy())) {
+                throw new BusinessException("无权确认此文件");
+            }
+            populateAccessUrl(existing);
+            return existing;
         }
 
-        FileStorageService storageService = fileStorageServiceFactory.getFileStorageService();
-        if (!storageService.exists(filePath)) {
-            throw new BusinessException("文件不存在或上传未完成");
+        String prefix = userId + ":";
+        if (ticket == null || !ticket.startsWith(prefix)) {
+            throw new BusinessException("上传凭证已过期或无权确认此文件");
+        }
+        String platform = ticket.substring(prefix.length());
+        String lock = PRESIGNED_UPLOAD + "lock:" + filePath;
+        String owner = UUID.randomUUID().toString();
+        if (!redisUtils.tryLock(lock, owner, 1, TimeUnit.MINUTES)) {
+            throw new BusinessException("文件正在确认，请稍后重试");
+        }
+        deferUploadLockRelease(lock, owner);
+
+        // 持锁后重新读取，避免重复确认创建多份文件记录
+        existing = fileMetadataMapper.selectOne(new LambdaQueryWrapper<FileMetadata>()
+                .eq(FileMetadata::getFilePath, filePath).last("FOR UPDATE"));
+        if (existing != null) {
+            if (!userId.equals(existing.getCreateBy())) {
+                throw new BusinessException("无权确认此文件");
+            }
+            populateAccessUrl(existing);
+            return existing;
         }
 
-        Long fileSize = dto.getFileSize();
-        if (ObjectUtils.isNull(fileSize) || fileSize < 0) {
-            throw new BusinessException("文件大小参数无效");
-        }
-
-        String originalFileName = dto.getOriginalFileName().trim();
-        String suffix = FileUtil.extName(originalFileName);
-        if (StrUtil.isBlank(suffix)) {
-            suffix = FileUtil.extName(filePath);
+        FileStorageService.StoredObject object = resolveStorageService(platform).stat(filePath);
+        if (!Objects.equals(dto.getFileSize(), object.size())) {
+            throw new BusinessException("上传文件大小与实际对象不一致");
         }
 
         FileMetadata metadata = new FileMetadata()
-                .setCreateBy(SecurityUtils.getUserId())
+                .setCreateBy(userId)
                 .setFileName(FileUtil.getName(filePath))
-                .setOriginalFileName(originalFileName)
-                .setSuffix(suffix)
+                .setOriginalFileName(dto.getOriginalFileName().trim())
+                .setSuffix(FileUtil.extName(filePath))
                 .setFilePath(filePath)
-                .setFileSize(fileSize)
-                .setContentType(StrUtil.blankToDefault(dto.getContentType(), "application/octet-stream"))
-                .setPlatform(fileUploadProperties.getPlatform().name())
+                .setFileSize(object.size())
+                .setContentType(StrUtil.blankToDefault(object.contentType(), "application/octet-stream"))
+                .setPlatform(platform)
                 .setUploadTime(new Date());
 
         fileMetadataMapper.insert(metadata);
         populateAccessUrl(metadata);
         return metadata;
+    }
+
+    /**
+     * 提交或回滚后释放确认锁，重试可以读取已提交的文件记录
+     */
+    private void deferUploadLockRelease(String lock, String owner) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                redisUtils.unlock(lock, owner);
+            }
+        });
     }
 
     @Override
@@ -400,6 +446,9 @@ public class FileServiceImpl implements FileService {
     }
 
     private String buildAccessUrl(FileMetadata metadata) {
+        if (!FileConstants.isImageExtension(metadata.getSuffix())) {
+            return null;
+        }
         String cdnAccessUrl = buildCdnAccessUrl(metadata);
         if (StrUtil.isNotBlank(cdnAccessUrl)) {
             return cdnAccessUrl;
@@ -420,6 +469,12 @@ public class FileServiceImpl implements FileService {
 
     private String buildCdnAccessUrl(FileMetadata metadata) {
         if (ObjectUtils.isNull(metadata) || StrUtil.isBlank(metadata.getFilePath()) || !isMinioPlatform(metadata.getPlatform())) {
+            return null;
+        }
+
+        // 对象存储会按自身的 Content-Type 响应，类型不一致时走后端图片流
+        String imageContentType = FileConstants.getImageContentType(metadata.getSuffix());
+        if (imageContentType == null || !imageContentType.equalsIgnoreCase(metadata.getContentType())) {
             return null;
         }
 

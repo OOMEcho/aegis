@@ -95,7 +95,7 @@ public class LocalFileStorageServiceImpl extends AbstractFileStorageService {
     }
 
     @Override
-    public String generatePresignedUploadUrl(String filePath, Duration expiration) {
+    public String generatePresignedUploadUrl(String filePath, Duration expiration, String contentType) {
         log.warn("本地存储不支持预签名上传URL，返回空字符串");
         return "";
     }
