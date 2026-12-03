@@ -1,0 +1,143 @@
+package com.aegis.modules.notice;
+
+import org.mockito.MockedStatic;
+import java.sql.Statement;
+import java.sql.Connection;
+import java.util.Arrays;
+import com.aegis.modules.notice.domain.dto.NoticeDTO;
+import com.aegis.modules.notice.domain.entity.Notice;
+import com.aegis.modules.notice.mapper.NoticeMapper;
+import com.aegis.modules.notice.mapper.NoticeUserMapper;
+import com.aegis.modules.notice.service.NoticeConvert;
+import com.aegis.modules.notice.service.NoticeService;
+import com.aegis.modules.notice.service.impl.NoticeServiceImpl;
+import com.aegis.utils.SecurityUtils;
+import org.h2.jdbcx.JdbcDataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
+
+/**
+ * 通知编辑、草稿及立即发布的回归测试
+ */
+class NoticePublicationTests {
+
+    private final NoticeMapper noticeMapper = mock(NoticeMapper.class);
+    private final NoticeUserMapper noticeUserMapper = mock(NoticeUserMapper.class);
+    private final NoticeConvert convert = mock(NoticeConvert.class);
+    private final NoticeServiceImpl service = new NoticeServiceImpl(noticeMapper, noticeUserMapper, convert);
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void editorWithoutPublishPermissionSavesDraft() {
+        NoticeDTO dto = new NoticeDTO();
+        Notice notice = new Notice();
+        notice.setTargetType(1);
+        when(convert.toNotice(dto)).thenReturn(notice);
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getUserId).thenReturn(7L);
+            service.add(dto);
+        }
+
+        verify(noticeMapper).insert(notice);
+        verifyNoInteractions(noticeUserMapper);
+        assertThat(notice.getStatus()).isEqualTo("0");
+        assertThat(notice.getPublishTime()).isNull();
+    }
+
+    @Test
+    void publisherCanSendImmediately() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "publisher", null, Arrays.asList(new SimpleGrantedAuthority("system:notice:publish"))));
+        NoticeDTO dto = new NoticeDTO();
+        Notice notice = new Notice();
+        notice.setId(10L);
+        notice.setTargetType(1);
+        when(convert.toNotice(dto)).thenReturn(notice);
+        when(noticeUserMapper.selectAllUserIds()).thenReturn(Arrays.asList(8L));
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getUserId).thenReturn(7L);
+            service.add(dto);
+        }
+
+        assertThat(notice.getStatus()).isEqualTo("1");
+        assertThat(notice.getPublishTime()).isNotNull();
+        verify(noticeUserMapper).insert(anyList());
+    }
+
+    @Test
+    void scheduledPublicationRollsBackStatusIfRecipientsCannotBeSaved() throws Exception {
+        JdbcDataSource source = new JdbcDataSource();
+        source.setURL("jdbc:h2:mem:notice_publication;MODE=MySQL");
+        try (Connection keepAlive = source.getConnection(); Statement setup = keepAlive.createStatement()) {
+            setup.execute("CREATE TABLE notice_status (id BIGINT PRIMARY KEY, status CHAR(1))");
+            setup.execute("INSERT INTO notice_status VALUES (10, '0')");
+            JdbcTemplate jdbc = new JdbcTemplate(source);
+
+            Notice pending = new Notice();
+            pending.setId(10L);
+            pending.setStatus("0");
+            pending.setTargetType(1);
+            when(noticeMapper.selectOne(any())).thenReturn(pending);
+            when(noticeMapper.updateById(pending)).thenAnswer(call ->
+                    jdbc.update("UPDATE notice_status SET status = ? WHERE id = ?", pending.getStatus(), 10L));
+            when(noticeUserMapper.selectAllUserIds()).thenReturn(Arrays.asList(8L));
+            when(noticeUserMapper.insert(anyList())).thenThrow(new IllegalStateException("保存收件人失败"));
+
+            ProxyFactory factory = new ProxyFactory(service);
+            factory.addAdvice(new TransactionInterceptor(
+                    new DataSourceTransactionManager(source), new AnnotationTransactionAttributeSource()));
+            NoticeService transactionalService = (NoticeService) factory.getProxy();
+
+            assertThatThrownBy(() -> transactionalService.doPublish(10L, null))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(jdbc.queryForObject("SELECT status FROM notice_status WHERE id = 10", String.class))
+                    .isEqualTo("0");
+        }
+    }
+
+    @Test
+    void editingPublishedNoticeDoesNotChangeDeliveryOrSendAgain() {
+        NoticeDTO dto = new NoticeDTO();
+        dto.setId(10L);
+        Notice published = new Notice();
+        published.setStatus("1");
+        when(noticeMapper.selectOne(any())).thenReturn(published);
+
+        Notice editable = new Notice();
+        editable.setId(10L);
+        editable.setNoticeTitle("修改标题");
+        editable.setTargetType(1);
+        editable.setStatus("0");
+        when(convert.toNotice(dto)).thenReturn(editable);
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getUserId).thenReturn(7L);
+            service.update(dto);
+        }
+
+        verify(noticeMapper).updateById(editable);
+        verifyNoInteractions(noticeUserMapper);
+        assertThat(editable.getStatus()).isNull();
+        assertThat(editable.getTargetType()).isNull();
+    }
+}
