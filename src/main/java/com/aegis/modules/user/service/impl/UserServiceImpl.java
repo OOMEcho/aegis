@@ -104,6 +104,7 @@ public class UserServiceImpl implements UserService {
     public String updateStatus(Long id) {
         DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
         User user = userDataAccess.getForUpdate(id, scope);
+        userDataAccess.checkSensitiveTarget(user, scope);
         user.setStatus(CommonConstants.NORMAL_STATUS.equals(user.getStatus())
                 ? CommonConstants.DISABLE_STATUS : CommonConstants.NORMAL_STATUS);
         userMapper.updateById(user);
@@ -115,7 +116,8 @@ public class UserServiceImpl implements UserService {
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
         DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
-        userDataAccess.getForUpdate(id, scope);
+        User user = userDataAccess.getForUpdate(id, scope);
+        userDataAccess.checkSensitiveTarget(user, scope);
 
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, id));
 
@@ -159,13 +161,21 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String update(UserDTO dto) {
+        // 编辑资料时保留用户名及状态，启停由独立接口处理
         dto.setUsername(null);
+        dto.setStatus(null);
 
         DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
         // 校验并锁定目标用户，调部门时还要校验新部门
         User existing = userDataAccess.getForUpdate(dto.getId(), scope);
         if (dto.getDeptId() != null && !Objects.equals(dto.getDeptId(), existing.getDeptId())) {
             userDataAccess.checkDepartment(dto.getDeptId(), scope);
+        }
+
+        // 变更登录联系方式时，检查操作者能否管理目标账号的当前权限
+        if ((dto.getPhone() != null && !Objects.equals(dto.getPhone(), existing.getPhone()))
+                || (dto.getEmail() != null && !Objects.equals(dto.getEmail(), existing.getEmail()))) {
+            userDataAccess.checkSensitiveTarget(existing, scope);
         }
 
         User user = userConvert.toUser(dto);
@@ -213,7 +223,8 @@ public class UserServiceImpl implements UserService {
     @Transactional(rollbackFor = Exception.class)
     public String resetPassword(Long id) {
         DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
-        userDataAccess.getForUpdate(id, scope);
+        User existing = userDataAccess.getForUpdate(id, scope);
+        userDataAccess.checkSensitiveTarget(existing, scope);
 
         User user = new User();
         user.setId(id);
@@ -229,6 +240,7 @@ public class UserServiceImpl implements UserService {
     public String kick(Long id) {
         DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
         User user = userDataAccess.getForUpdate(id, scope);
+        userDataAccess.checkSensitiveTarget(user, scope);
 
         tokenService.invalidateSession(user.getUsername());
 

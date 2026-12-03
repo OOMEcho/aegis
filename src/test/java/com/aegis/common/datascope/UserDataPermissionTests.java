@@ -167,6 +167,14 @@ class UserDataPermissionTests {
     }
 
     @Test
+    void sensitiveOperationRejectsTargetWithAdditionalPermissions() {
+        when(permissionMapper.selectPermCodesByUserId(8L)).thenReturn(Arrays.asList("system:role:update"));
+        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Arrays.asList("system:user:resetPwd"));
+        assertThatThrownBy(() -> access.checkSensitiveTarget(activeUser(8L, 10L), departmentScope()))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     void genericInterceptorProducesAValidGroupedDepartmentPredicate() throws Exception {
         DataPermissionContext scope = departmentScope();
         scope.setSelf(true);
