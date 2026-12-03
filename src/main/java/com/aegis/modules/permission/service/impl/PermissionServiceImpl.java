@@ -85,8 +85,14 @@ public class PermissionServiceImpl implements PermissionService {
     public String update(PermissionDTO dto) {
         Permission permission = permissionConvert.toPermission(dto);
 
-        // 检查权限编码是否已存在
-        checkPermCodeExists(permission.getPermCode(), permission.getId());
+        // 资源、菜单和角色按权限编码关联，编辑时保留原编码
+        Permission existing = permissionMapper.selectById(permission.getId());
+        if (existing == null) {
+            throw new BusinessException("权限不存在");
+        }
+        if (!existing.getPermCode().equals(permission.getPermCode())) {
+            throw new BusinessException("权限编码创建后不能修改");
+        }
 
         permission.setUpdateBy(SecurityUtils.getUserId());
         permissionMapper.updateById(permission);
