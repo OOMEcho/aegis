@@ -6,7 +6,7 @@
 [![Redis](https://img.shields.io/badge/Redis-6.0+-red.svg)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/OOMEcho/aegis)
-<a href="https://atomgit.com/OOMEcho/aegis"><img src="https://atomgit.com/OOMEcho/aegis/star/new_badge.svg" alt="AtomGit" height="20" /></a>
+<a href="https://atomgit.com/OOMEcho/aegis"><img src="https://atomgit.com/OOMEcho/aegis/star/badge.svg" alt="AtomGit" height="20" /></a>
 
 ## 🍟 如果您觉得有帮助，请点右上角 "Star" 支持一下谢谢
 
