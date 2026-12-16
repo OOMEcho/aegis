@@ -120,4 +120,7 @@
         </if>
     </select>
 
+    <select id="countByCodeIncludingDeleted" resultType="int">
+        SELECT COUNT(*) FROM t_role WHERE role_code = #{code}
+    </select>
 </mapper>

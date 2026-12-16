@@ -10,6 +10,8 @@ import com.aegis.modules.dept.domain.vo.DeptVO;
 import com.aegis.modules.dept.mapper.DeptMapper;
 import com.aegis.modules.dept.service.DeptConvert;
 import com.aegis.modules.dept.service.DeptService;
+import com.aegis.modules.role.domain.entity.RoleDept;
+import com.aegis.modules.role.mapper.RoleDeptMapper;
 import com.aegis.modules.user.domain.entity.User;
 import com.aegis.modules.user.mapper.UserMapper;
 import com.aegis.utils.SecurityUtils;
@@ -41,6 +43,8 @@ public class DeptServiceImpl implements DeptService {
     private final DeptMapper deptMapper;
 
     private final UserMapper userMapper;
+
+    private final RoleDeptMapper roleDeptMapper;
 
     private final DeptConvert deptConvert;
 
@@ -85,6 +89,7 @@ public class DeptServiceImpl implements DeptService {
         if (deptMapper.deleteById(id) != 1) {
             throw new BusinessException("部门不存在或已删除");
         }
+        roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getDeptId, id));
 
         return CommonConstants.SUCCESS_MESSAGE;
     }

@@ -19,6 +19,8 @@ import java.util.Set;
  */
 public interface RoleMapper extends BaseMapper<Role> {
 
+    int countByCodeIncludingDeleted(@Param("code") String code);
+
     /**
      * 获取用户通过启用角色获准访问的自定义部门
      *

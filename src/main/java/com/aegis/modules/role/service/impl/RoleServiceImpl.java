@@ -137,7 +137,9 @@ public class RoleServiceImpl implements RoleService {
         checkSameRoleName(role);
 
         // 检查角色编码是否存在
-        checkSameRoleCode(role);
+        if (roleMapper.countByCodeIncludingDeleted(role.getRoleCode()) > 0) {
+            throw new BusinessException("角色编码已存在或已被删除的角色占用");
+        }
 
         role.setCreateBy(SecurityUtils.getUserId());
 
@@ -166,8 +168,9 @@ public class RoleServiceImpl implements RoleService {
         // 检查角色名称是否存在
         checkSameRoleName(role);
 
-        // 检查角色编码是否存在
-        checkSameRoleCode(role);
+        if (!existingRole.getRoleCode().equals(role.getRoleCode())) {
+            throw new BusinessException("角色编码创建后不可修改");
+        }
 
         role.setUpdateBy(SecurityUtils.getUserId());
 
@@ -320,15 +323,6 @@ public class RoleServiceImpl implements RoleService {
     private void checkIsAdminRole(String roleCode) {
         if (CommonConstants.ADMIN_ROLE.equals(roleCode)) {
             throw new BusinessException("不允许操作超级管理员角色");
-        }
-    }
-
-    private void checkSameRoleCode(Role role) {
-        LambdaQueryWrapper<Role> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Role::getRoleCode, role.getRoleCode())
-                .ne(ObjectUtils.isNotEmpty(role.getId()), Role::getId, role.getId());
-        if (roleMapper.selectCount(queryWrapper) > 0) {
-            throw new BusinessException("角色编码已存在");
         }
     }
 

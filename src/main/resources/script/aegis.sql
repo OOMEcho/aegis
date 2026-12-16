@@ -73,7 +73,7 @@ CREATE TABLE `t_role`
     `status`              CHAR(1)         NOT NULL DEFAULT '0' COMMENT '角色状态(0-正常,1-停用)',
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_role_deleted_status` (`deleted`, `status`),
-    INDEX `idx_role_role_code` (`role_code`),
+    UNIQUE KEY `uk_role_code` (`role_code`),
     INDEX `idx_role_role_name` (`role_name`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT = '角色信息表';
@@ -99,7 +99,6 @@ CREATE TABLE `t_permission`
     `update_by`   BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`     INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `perm_code`   VARCHAR(64)     NOT NULL COMMENT '权限编码(全局唯一，如 system:user:add)',
     `perm_name`   VARCHAR(64)     NOT NULL COMMENT '权限名称',
@@ -108,7 +107,7 @@ CREATE TABLE `t_permission`
     `remark`      VARCHAR(128)             DEFAULT NULL COMMENT '备注',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_perm_code` (`perm_code`),
-    INDEX `idx_perm_deleted_status` (`deleted`, `status`)
+    INDEX `idx_perm_status` (`status`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='功能权限表';
 
@@ -132,7 +131,6 @@ CREATE TABLE `t_resource`
     `update_by`      BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`        TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`        INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `request_method` VARCHAR(16)     NOT NULL COMMENT '请求方法(GET/POST/PUT/DELETE/ALL)',
     `request_uri`    VARCHAR(255)    NOT NULL COMMENT 'URI匹配模式(Ant风格)',
@@ -140,7 +138,7 @@ CREATE TABLE `t_resource`
     `status`         CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1-停用)',
     `remark`         VARCHAR(128)             DEFAULT NULL COMMENT '备注',
     PRIMARY KEY (`id`),
-    INDEX `idx_method_uri` (`request_method`, `request_uri`),
+    UNIQUE KEY `uk_resource_method_uri` (`request_method`, `request_uri`),
     INDEX `idx_perm_code` (`perm_code`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='资源(URL)与权限映射表';
@@ -266,7 +264,6 @@ CREATE TABLE `t_whitelist`
     `update_by`      BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`        TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`        INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `remark`         VARCHAR(100)             DEFAULT NULL COMMENT '备注',
     `request_method` VARCHAR(8)      NOT NULL COMMENT '请求方法,GET,POST,PUT,DELETE,ALL=不限制',
@@ -274,6 +271,7 @@ CREATE TABLE `t_whitelist`
     `description`    VARCHAR(128)             DEFAULT NULL COMMENT '描述',
     `status`         CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1停用)',
     PRIMARY KEY (`id`) USING BTREE,
+    UNIQUE KEY `uk_whitelist_method_uri` (`request_method`, `request_uri`),
     INDEX `idx_whitelist_status` (`status`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT = '白名单表';
