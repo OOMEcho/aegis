@@ -72,6 +72,9 @@ public class UserVO {
     @ApiModelProperty("角色列表")
     private List<Role> roleList;
 
+    @ApiModelProperty("当前操作者可撤销的已绑定角色ID")
+    private List<Long> revocableRoleIds;
+
     @ApiModelProperty("权限列表")
     private List<String> permissions;
 

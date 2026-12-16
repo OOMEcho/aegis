@@ -70,7 +70,10 @@ public class RoleServiceImpl implements RoleService {
         queryWrapper.like(StringUtils.isNotBlank(dto.getRoleName()), Role::getRoleName, dto.getRoleName())
                 .like(StringUtils.isNotBlank(dto.getRoleCode()), Role::getRoleCode, dto.getRoleCode())
                 .eq(StringUtils.isNotBlank(dto.getStatus()), Role::getStatus, dto.getStatus())
-                .orderBy(true, true, Role::getOrderNum);
+                .orderByAsc(Role::getOrderNum, Role::getId);
+        if (dto.isAssignableOnly()) {
+            userDataAccess.restrictAssignableRoles(queryWrapper, dataPermissionHandler.getCurrentUserDataPermission());
+        }
 
         return PageUtils.of(dto).pagingAndConvert(roleMapper, queryWrapper, roleConvert::toRoleVo);
     }
@@ -288,6 +291,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public RoleWithDeptVO roleWithDeptTree(Long roleId) {
         final Role role = roleMapper.selectById(roleId);
         if (role == null) {
@@ -295,6 +299,8 @@ public class RoleServiceImpl implements RoleService {
         }
 
         RoleWithDeptVO roleWithDeptVO = new RoleWithDeptVO();
+        roleWithDeptVO.setDataScope(role.getDataScope());
+        roleWithDeptVO.setDeptCheckStrictly(role.getDeptCheckStrictly());
         roleWithDeptVO.setCheckedKeys(roleDeptMapper.selectDeptListByRoleId(roleId, role.getDeptCheckStrictly()));
         roleWithDeptVO.setTrees(deptService.tree(new DeptDTO()));
 

@@ -1,6 +1,5 @@
 package com.aegis.modules.user.service;
 
-import java.util.HashSet;
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.datascope.DataPermissionContext;
 import com.aegis.common.exception.BusinessException;
@@ -16,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -133,7 +134,7 @@ public class UserDataAccess {
         // 从数据库读取当前有效权限，避免使用登录时缓存的角色操作权限
         List<String> permissions = permissionMapper.selectPermCodesByUserId(scope.getUserId());
         if ((!added.isEmpty() && !permissions.contains(GRANT_ROLES))
-                || (!removed.isEmpty() && !permissions.contains(REVOKE_ROLES) && !permissions.contains(REVOKE_ROLE))) {
+                || (!removed.isEmpty() && !canRevoke(permissions))) {
             throw new BusinessException(ResultCodeEnum.LACK_OF_AUTHORITY);
         }
         if (!added.isEmpty()) {
@@ -161,13 +162,47 @@ public class UserDataAccess {
                     .collect(Collectors.toList());
         } else {
             // 其他操作者只能处理自己持有的启用角色，超级管理员角色除外
-            roles = roleMapper.getEnabledUserRoles(scope.getUserId()).stream()
-                    .filter(role -> !CommonConstants.ADMIN_ROLE.equals(role.getRoleCode()))
-                    .collect(Collectors.toList());
+            roles = manageableRoles(scope);
         }
         Set<Long> allowed = roles.stream().map(Role::getId).collect(Collectors.toSet());
         if (!allowed.containsAll(ids)) {
             throw new BusinessException(ResultCodeEnum.LACK_OF_AUTHORITY);
+        }
+    }
+
+    private boolean canRevoke(List<String> permissions) {
+        return permissions.contains(REVOKE_ROLES) || permissions.contains(REVOKE_ROLE);
+    }
+
+    /** 只返回已绑定角色中的可撤销项，不依赖授予或角色列表权限。 */
+    public List<Long> revocableRoleIds(DataPermissionContext scope, List<Role> bound) {
+        if (bound.isEmpty() || !canRevoke(permissionMapper.selectPermCodesByUserId(scope.getUserId()))) {
+            return Collections.emptyList();
+        }
+        if (CommonConstants.SUPER_ADMIN_ID.equals(scope.getUserId())) {
+            return bound.stream().map(Role::getId).collect(Collectors.toList());
+        }
+        Set<Long> allowed = manageableRoles(scope).stream().map(Role::getId).collect(Collectors.toSet());
+        return bound.stream().map(Role::getId).filter(allowed::contains).collect(Collectors.toList());
+    }
+
+    private List<Role> manageableRoles(DataPermissionContext scope) {
+        return roleMapper.getEnabledUserRoles(scope.getUserId()).stream()
+                .filter(role -> !CommonConstants.ADMIN_ROLE.equals(role.getRoleCode()))
+                .collect(Collectors.toList());
+    }
+
+    public void restrictAssignableRoles(LambdaQueryWrapper<Role> query, DataPermissionContext scope) {
+        query.eq(Role::getStatus, CommonConstants.NORMAL_STATUS);
+        if (!permissionMapper.selectPermCodesByUserId(scope.getUserId()).contains(GRANT_ROLES)) {
+            query.apply("1 = 0");
+        } else if (!CommonConstants.SUPER_ADMIN_ID.equals(scope.getUserId())) {
+            List<Long> ids = manageableRoles(scope).stream().map(Role::getId).collect(Collectors.toList());
+            if (ids.isEmpty()) {
+                query.apply("1 = 0");
+            } else {
+                query.in(Role::getId, ids);
+            }
         }
     }
 }

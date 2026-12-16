@@ -18,13 +18,13 @@
         SELECT d.id
         FROM t_dept d
         INNER JOIN t_role_dept rd ON d.id = rd.dept_id
-        WHERE rd.role_id = #{roleId}
+        WHERE rd.role_id = #{roleId} AND d.deleted = 0
         <if test="deptCheckStrictly != null and deptCheckStrictly == 1">
             AND NOT EXISTS (
             SELECT 1
             FROM t_dept child
             INNER JOIN t_role_dept rd_child ON child.id = rd_child.dept_id
-            WHERE child.parent_id = d.id
+            WHERE child.parent_id = d.id AND child.deleted = 0
             AND rd_child.role_id = #{roleId}
             )
         </if>

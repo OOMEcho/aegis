@@ -2,7 +2,6 @@ package com.aegis.config.security.handler;
 
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.constant.RedisConstants;
-import com.aegis.common.event.DataChangeListener;
 import com.aegis.modules.resource.domain.entity.Resource;
 import com.aegis.modules.resource.mapper.ResourceMapper;
 import com.aegis.modules.whitelist.domain.entity.Whitelist;
@@ -18,13 +17,14 @@ import org.springframework.security.web.access.intercept.FilterInvocationSecurit
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 
-import javax.annotation.PostConstruct;
-import javax.servlet.http.HttpServletRequest;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import javax.annotation.PostConstruct;
+import javax.servlet.http.HttpServletRequest;
 
 /**
  * 该类的主要功能就是通过当前的请求地址，获取该地址需要的权限编码(perm_code)
@@ -166,17 +166,16 @@ public class MyFilterInvocationSecurityMetadataSource implements FilterInvocatio
         }
 
         // 从 t_resource 中匹配 (request_method + request_uri)，获取 perm_code
-        List<Resource> allResource = loadDataSourceAllResource();
-        for (Resource resource : allResource) {
-            if (matchesRequestMethod(resource.getRequestMethod(), method) &&
-                    antPathMatcher.match(resource.getRequestUri(), requestURI)) {
-                // 命中 → 返回 perm_code
-                return SecurityConfig.createList(resource.getPermCode());
-            }
-        }
-
-        // 未命中 → 返回 NONE（允许通过，由后续逻辑决定是否需要登录）
-        return SecurityConfig.createList(CommonConstants.NONE);
+        Comparator<Resource> priority = Comparator
+                .comparing(Resource::getRequestUri, antPathMatcher.getPatternComparator(requestURI))
+                .thenComparing(rule -> CommonConstants.REQUEST_METHOD_ALL.equalsIgnoreCase(rule.getRequestMethod()))
+                .thenComparing(Resource::getRequestUri);
+        return loadDataSourceAllResource().stream()
+                .filter(rule -> matchesRequestMethod(rule.getRequestMethod(), method)
+                        && antPathMatcher.match(rule.getRequestUri(), requestURI))
+                .min(priority)
+                .map(rule -> SecurityConfig.createList(rule.getPermCode()))
+                .orElseGet(() -> SecurityConfig.createList(CommonConstants.NONE));
     }
 
     @Override
@@ -197,7 +196,7 @@ public class MyFilterInvocationSecurityMetadataSource implements FilterInvocatio
     /**
      * 检查URL是否在白名单中
      */
-    private boolean isWhitelisted(String requestURI, String method) {
+    public boolean isWhitelisted(String requestURI, String method) {
         List<Whitelist> whitelists = loadDataSourceAllWhitelist();
         return whitelists.stream()
                 .anyMatch(whitelist ->

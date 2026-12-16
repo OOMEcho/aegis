@@ -33,6 +33,7 @@ public class UserDTO extends PageDTO {
     private Long id;
 
     @ApiModelProperty("部门ID")
+    @NotNull(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "请选择部门")
     private Long deptId;
 
     @ApiModelProperty("用户名")

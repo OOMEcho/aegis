@@ -14,12 +14,12 @@ class AccountValidationTests {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Test
-    void adminFormRequiresEmail() {
+    void adminFormRequiresDepartmentAndEmail() {
         UserDTO dto = new UserDTO();
         dto.setUsername("abcdefghijklmnopqrst");
         dto.setNickname("测试");
         assertThat(validator.validate(dto, ValidGroup.Create.class))
-                .extracting(v -> v.getPropertyPath().toString()).contains("email");
+                .extracting(v -> v.getPropertyPath().toString()).contains("deptId", "email");
         dto.setEmail("long.address+user@example-company.test");
         dto.setDeptId(2L);
         assertThat(validator.validate(dto, ValidGroup.Create.class)).isEmpty();

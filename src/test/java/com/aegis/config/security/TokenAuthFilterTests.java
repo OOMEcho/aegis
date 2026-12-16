@@ -1,5 +1,6 @@
 package com.aegis.config.security;
 
+import com.aegis.config.security.handler.MyFilterInvocationSecurityMetadataSource;
 import org.springframework.security.core.Authentication;
 import java.util.Arrays;
 import com.aegis.config.security.customize.TokenAuthFilter;
@@ -26,7 +27,20 @@ class TokenAuthFilterTests {
 
     private final TokenService tokens = mock(TokenService.class);
     private final UserMapper users = mock(UserMapper.class);
-    private final TokenAuthFilter filter = new TokenAuthFilter(tokens, users);
+    private final MyFilterInvocationSecurityMetadataSource metadata = mock(MyFilterInvocationSecurityMetadataSource.class);
+    private final TokenAuthFilter filter = new TokenAuthFilter(tokens, users, metadata);
+
+    @Test
+    void expiredTokenOnPublicRouteIsTreatedAsGuest() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/doc.html");
+        request.addHeader("Authorization", "Bearer expired");
+        when(metadata.isWhitelisted("/doc.html", "GET")).thenReturn(true);
+        FilterChain chain = mock(FilterChain.class);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+        verify(chain).doFilter(request, response);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
 
     @Test
     void existingSessionUsesCurrentAuthorities() throws Exception {

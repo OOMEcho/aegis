@@ -70,6 +70,22 @@ class UserDataPermissionTests {
     }
 
     @Test
+    void revokeOnlyCanRemoveHeldRoleWithoutGrantingOrListingRoles() {
+        DataPermissionContext scope = departmentScope();
+        List<Role> bound = Arrays.asList(role(3L, "3"), role(4L, "3"));
+        when(roleMapper.getEnabledUserRoles(7L)).thenReturn(Collections.singletonList(bound.get(0)));
+        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Collections.singletonList("system:role:cancel"));
+        assertThat(access.revocableRoleIds(scope, bound)).containsExactly(3L);
+        access.checkRoleChanges(scope, Collections.emptySet(), Collections.singleton(3L));
+        assertThatThrownBy(() -> access.checkRoleChanges(scope, Collections.singleton(3L), Collections.emptySet()))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> access.checkRoleChanges(scope, Collections.emptySet(), Collections.singleton(4L)))
+                .isInstanceOf(BusinessException.class);
+        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Collections.singletonList("system:role:selectAll"));
+        assertThat(access.revocableRoleIds(scope, bound)).isEmpty();
+    }
+
+    @Test
     void combinesCustomDepartmentsDescendantsAndOwnRecord() {
         when(roleMapper.getEnabledUserRoles(7L)).thenReturn(Arrays.asList(role(1L, "2"), role(2L, "4"), role(3L, "5")));
         when(roleMapper.getCustomDeptIds(7L)).thenReturn(Collections.singleton(20L));

@@ -17,8 +17,10 @@ public final class PathUtil {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    // 正则：只允许 / 开头，后面可有字母数字、下划线、横杠、单斜杠，最多允许末尾 /** 前缀
-    private static final Pattern VALID_PATH_PATTERN = Pattern.compile("^(/[a-zA-Z0-9_-]+)*(?:/\\*{2})?$");
+    // 单个 * 只能占据一个完整路径段，** 仅允许出现在末尾。
+    private static final String SEGMENT = "[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*";
+    private static final Pattern VALID_PATH_PATTERN = Pattern.compile(
+            "^/" + SEGMENT + "(?:/(?:" + SEGMENT + "|\\*))*(?:/\\*\\*)?$");
 
     /**
      * 校验并规范化资源路径
@@ -35,6 +37,10 @@ public final class PathUtil {
             path = FileConstants.SEPARATOR + path;
         }
 
+        if (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+
         // 禁止全路径通配符 /* 或 /** 或 /*** 等
         if (path.matches("/\\*+")) {
             throw new BusinessException("禁止使用全路径通配符");
@@ -43,11 +49,6 @@ public final class PathUtil {
         // 校验合法字符和合法前缀通配符
         if (!VALID_PATH_PATTERN.matcher(path).matches()) {
             throw new BusinessException("路径包含非法字符或通配符位置不正确");
-        }
-
-        // 删除尾部多余斜杠（保留 /**）
-        if (path.endsWith(FileConstants.SEPARATOR) && !path.endsWith("/**")) {
-            path = path.substring(0, path.length() - 1);
         }
 
         return path;

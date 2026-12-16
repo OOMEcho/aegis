@@ -17,6 +17,9 @@ import java.util.List;
 @ApiModel("角色对应的菜单树或部门树")
 public class RoleWithDeptVO {
 
+    private String dataScope;
+    private Integer deptCheckStrictly;
+
     @ApiModelProperty("被选中的节点")
     private List<Long> checkedKeys;
 

@@ -86,13 +86,15 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserVO detail(Long id) {
-        User user = userMapper.selectOne(userDataAccess.query(dataPermissionHandler.getCurrentUserDataPermission())
+        DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
+        User user = userMapper.selectOne(userDataAccess.query(scope)
                 .eq(User::getId, id));
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
         UserVO userVo = userConvert.toUserVo(user);
         userVo.setRoleList(userRoleMapper.selectBoundRoles(userVo.getId()));
+        userVo.setRevocableRoleIds(userDataAccess.revocableRoleIds(scope, userVo.getRoleList()));
         if (user.getDeptId() != null) {
             userVo.setDept(deptMapper.selectById(user.getDeptId()));
         }
