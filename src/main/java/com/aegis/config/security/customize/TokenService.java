@@ -15,7 +15,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -197,9 +199,20 @@ public class TokenService {
     }
 
     /**
-     * 检查用户是否在线
+     * 批量检查当前页用户的在线状态
      */
-    public boolean isOnline(String username) {
-        return redisUtils.hasKey(RedisConstants.USER_SESSION + username);
+    public Set<String> onlineUsers(List<String> usernames) {
+        List<String> keys = usernames.stream().map(name -> RedisConstants.USER_SESSION + name)
+                .collect(Collectors.toList());
+        Set<String> online = new HashSet<>();
+        if (!keys.isEmpty()) {
+            List<String> sessions = redisUtils.multiGet(keys);
+            for (int i = 0; i < usernames.size(); i++) {
+                if (sessions.get(i) != null) {
+                    online.add(usernames.get(i));
+                }
+            }
+        }
+        return online;
     }
 }

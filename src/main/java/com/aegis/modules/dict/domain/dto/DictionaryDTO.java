@@ -28,6 +28,9 @@ public class DictionaryDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @ApiModelProperty("备注")
     private String remark;
 

@@ -26,6 +26,9 @@ public class MenuDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @ApiModelProperty("菜单编码")
     @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "菜单编码不能为空")
     @Size(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, max = 64, message = "菜单编码长度不能超过64个字符")

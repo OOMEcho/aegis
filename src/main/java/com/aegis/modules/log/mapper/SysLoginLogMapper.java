@@ -2,6 +2,7 @@ package com.aegis.modules.log.mapper;
 
 import com.aegis.modules.common.domain.vo.AccessTrendVO;
 import com.aegis.modules.log.domain.entity.SysLoginLog;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -16,6 +17,11 @@ import java.util.List;
  */
 public interface SysLoginLogMapper extends BaseMapper<SysLoginLog> {
 
+    List<SysLoginLog> selectExportBatch(@Param("ew") LambdaQueryWrapper<SysLoginLog> query,
+                                          @Param("limit") int limit);
+
+    int deleteExpired(java.time.LocalDateTime cutoff);
+
     /**
      * 按天统计访问量
      *
@@ -24,7 +30,3 @@ public interface SysLoginLogMapper extends BaseMapper<SysLoginLog> {
      */
     List<AccessTrendVO> selectAccessTrend(@Param("days") Integer days);
 }
-
-
-
-

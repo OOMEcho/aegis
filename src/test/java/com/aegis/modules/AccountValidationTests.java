@@ -14,7 +14,7 @@ class AccountValidationTests {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Test
-    void adminFormRequiresDepartmentAndEmail() {
+    void adminFormRequiresDepartmentEmailAndEditVersion() {
         UserDTO dto = new UserDTO();
         dto.setUsername("abcdefghijklmnopqrst");
         dto.setNickname("测试");
@@ -24,6 +24,9 @@ class AccountValidationTests {
         dto.setDeptId(2L);
         assertThat(validator.validate(dto, ValidGroup.Create.class)).isEmpty();
         dto.setId(9L);
+        assertThat(validator.validate(dto, ValidGroup.Update.class))
+                .extracting(v -> v.getPropertyPath().toString()).containsExactly("version");
+        dto.setVersion(1);
         assertThat(validator.validate(dto, ValidGroup.Update.class)).isEmpty();
     }
 
@@ -32,6 +35,7 @@ class AccountValidationTests {
         UserUpdateDTO dto = new UserUpdateDTO();
         dto.setNickname("测试");
         dto.setEmail("demo@example.org");
+        dto.setVersion(1);
         assertThat(validator.validate(dto, UserUpdateDTO.Profile.class)).isEmpty();
         assertThat(validator.validate(dto)).isNotEmpty();
     }

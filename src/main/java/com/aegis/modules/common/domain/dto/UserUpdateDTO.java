@@ -6,6 +6,7 @@ import lombok.Data;
 
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 
 /**
@@ -24,6 +25,9 @@ public class UserUpdateDTO {
     @NotBlank(groups = Profile.class, message = "昵称不能为空")
     @Size(groups = Profile.class, max = 32, message = "字段长度不能超过32个字符")
     private String nickname;
+
+    @NotNull(groups = Profile.class, message = "请刷新后再编辑")
+    private Integer version;
 
     @ApiModelProperty("邮箱")
     @NotBlank(groups = Profile.class, message = "邮箱不能为空")

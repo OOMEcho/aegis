@@ -106,10 +106,14 @@ class UserDataPermissionDatabaseTests {
                 assertThat(day.getRecords().get(0).getId()).isEqualTo(8L);
                 assertThat(day.getRecords().get(0).getRoleList()).extracting("roleName").containsExactly("active");
                 assertThat(service.detail(8L).getRoleList()).extracting("id").containsExactlyInAnyOrder(1L, 2L);
+                User stale = userMapper.selectById(8L);
                 assertThatThrownBy(() -> service.detail(30L)).isInstanceOf(BusinessException.class);
                 assertThatThrownBy(() -> service.updateStatus(30L)).isInstanceOf(BusinessException.class);
 
                 service.updateStatus(8L);
+                stale.setVersion(1);
+                stale.setNickname("stale");
+                assertThat(userMapper.updateById(stale)).isZero();
                 session.commit();
                 assertThat(userMapper.selectById(8L).getStatus()).isEqualTo("1");
                 assertThat(userMapper.selectById(30L).getStatus()).isEqualTo("0");

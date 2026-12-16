@@ -17,6 +17,7 @@ import java.util.List;
 @ApiModel("角色对应的菜单树或部门树")
 public class RoleWithDeptVO {
 
+    private Integer version;
     private String dataScope;
     private Integer deptCheckStrictly;
 

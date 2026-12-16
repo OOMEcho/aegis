@@ -147,7 +147,18 @@ class UserDataPermissionTests {
         assertThatThrownBy(() -> service.detail(30L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.delete(30L)).isInstanceOf(BusinessException.class);
         verifyNoInteractions(userRoleMapper);
-        verify(userMapper, never()).deleteById(any(java.io.Serializable.class));
+        verify(userMapper, never()).retireUser(any(), any());
+    }
+
+    @Test
+    void staleStatusChangeIsNotReportedAsSuccessful() {
+        DataPermissionHandler scopeHandler = mock(DataPermissionHandler.class);
+        when(scopeHandler.getCurrentUserDataPermission()).thenReturn(departmentScope());
+        User user = activeUser(8L, 10L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(userMapper.updateById(user)).thenReturn(0);
+        assertThatThrownBy(() -> service(scopeHandler).updateStatus(8L))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("刷新");
     }
 
     @Test
@@ -156,6 +167,7 @@ class UserDataPermissionTests {
         when(scopeHandler.getCurrentUserDataPermission()).thenReturn(departmentScope());
         User user = activeUser(8L, 10L);
         when(userMapper.selectOne(any())).thenReturn(user);
+        when(userMapper.updateById(user)).thenReturn(1);
         UserServiceImpl service = service(scopeHandler);
 
         service.updateStatus(8L);

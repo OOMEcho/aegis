@@ -86,7 +86,9 @@ public class DictionaryServiceImpl implements DictionaryService {
         checkSameDictionary(dictionary);
 
         dictionary.setUpdateBy(SecurityUtils.getUserId());
-        dictionaryMapper.updateById(dictionary);
+        if (dictionaryMapper.updateById(dictionary) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }

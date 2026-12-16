@@ -61,7 +61,9 @@ public class PermissionServiceImpl implements PermissionService {
                 CommonConstants.DISABLE_STATUS : CommonConstants.NORMAL_STATUS);
         permission.setUpdateBy(SecurityUtils.getUserId());
 
-        permissionMapper.updateById(permission);
+        if (permissionMapper.updateById(permission) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -95,7 +97,9 @@ public class PermissionServiceImpl implements PermissionService {
         }
 
         permission.setUpdateBy(SecurityUtils.getUserId());
-        permissionMapper.updateById(permission);
+        if (permissionMapper.updateById(permission) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }

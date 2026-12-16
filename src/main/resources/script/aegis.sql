@@ -299,7 +299,7 @@ CREATE TABLE `t_sys_operate_log`
     `operate_status`  CHAR(1)                  DEFAULT '0' COMMENT '操作状态(0-成功,1-失败)',
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_trace_id` (`trace_id`) USING BTREE COMMENT '链路追踪ID索引',
-    INDEX `idx_operate_log_operate_time` (`operate_time`)
+    INDEX `idx_operate_log_operate_time` (`operate_time`, `id`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='操作日志表';
 
@@ -316,6 +316,7 @@ CREATE TABLE `t_sys_login_log`
     `login_status`   CHAR(1)         NOT NULL DEFAULT '0' COMMENT '操作状态(0-成功,1-失败)',
     `error_message`  LONGTEXT                 DEFAULT NULL COMMENT '错误响应',
     PRIMARY KEY (`id`) USING BTREE,
+    INDEX `idx_login_log_time_id` (`login_time`, `id`),
     INDEX `idx_login_log_time_status` (`login_time`, `login_status`),
     INDEX `idx_login_log_login_username` (`login_username`)
 ) ENGINE = InnoDB
@@ -341,6 +342,8 @@ CREATE TABLE `t_file_metadata`
     `platform`           VARCHAR(16)              DEFAULT NULL COMMENT '存储平台',
     `upload_time`        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
     `md5`                VARCHAR(64)              DEFAULT NULL COMMENT '文件MD5值',
+    `delete_after` DATETIME DEFAULT NULL COMMENT '物理删除任务下一次执行时间',
+    INDEX `idx_pending_delete` (`deleted`, `delete_after`),
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_file_file_path` (`file_path`)
 ) ENGINE = InnoDB

@@ -28,6 +28,9 @@ public class WhitelistDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @ApiModelProperty("请求方法,GET,POST,PUT,DELETE,ALL=不限制")
     @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "请求方法参数不能为空")
     @EnumString(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, value = {"GET", "POST", "PUT", "DELETE", "ALL"}, message = "请求方法参数错误")

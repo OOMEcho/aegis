@@ -256,12 +256,16 @@ public class ProfileServiceImpl implements ProfileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String uploadUserAvatar(MultipartFile file) {
+        User currentUser = SecurityUtils.getCurrentUser();
         FileMetadata fileMetadata = fileService.uploadFile(file, null);
 
         User user = new User();
         user.setId(SecurityUtils.getUserId());
         user.setAvatar(fileMetadata.getFilePath());
-        userMapper.updateById(user);
+        user.setVersion(currentUser.getVersion());
+        if (userMapper.updateById(user) != 1) {
+            throw new BusinessException("账号已更新或删除，请刷新后重试");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -279,6 +283,7 @@ public class ProfileServiceImpl implements ProfileService {
         user.setPhone(dto.getPhone());
         user.setSex(dto.getSex());
         user.setEmail(dto.getEmail());
+        user.setVersion(dto.getVersion());
         userMapper.updateProfileFields(user);
 
         return CommonConstants.SUCCESS_MESSAGE;
@@ -310,7 +315,10 @@ public class ProfileServiceImpl implements ProfileService {
         User user = new User();
         user.setId(SecurityUtils.getUserId());
         user.setPassword(SecurityUtils.encryptPassword(newPassword));
-        userMapper.updateById(user);
+        user.setVersion(currentUser.getVersion());
+        if (userMapper.updateById(user) != 1) {
+            throw new BusinessException("账号已更新或删除，请刷新后重试");
+        }
         tokenService.invalidateSessionAfterCommit(currentUser.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;

@@ -270,7 +270,11 @@ com.aegis/
 - `deleted` - 逻辑删除标记 (0=正常, 1=删除)
 - `version` - 乐观锁版本号
 
-核心表结构：
+#### 日志保留
+
+自动清理默认关闭。开启调度并设置 `LOG_RETENTION_ENABLED=true` 后，分别通过 `LOGIN_LOG_RETENTION_DAYS` 和 `OPERATION_LOG_RETENTION_DAYS` 指定登录日志、操作日志保留天数。未设置或非正数表示该类日志不清理。任务按服务时区运行，默认每天 03:00 执行，可用 `LOG_RETENTION_CRON` 调整。每批永久删除最多 1000 条早于当天零点减去保留天数的记录，直到不足一批。
+
+#### 核心表结构
 
 - `t_user` - 用户信息表
 - `t_role` - 角色信息表

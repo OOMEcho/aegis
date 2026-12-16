@@ -32,6 +32,9 @@ public class UserDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @ApiModelProperty("部门ID")
     @NotNull(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "请选择部门")
     private Long deptId;

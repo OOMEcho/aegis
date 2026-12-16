@@ -257,11 +257,9 @@ public class FileServiceImpl implements FileService {
     @Transactional(rollbackFor = Exception.class)
     public String deleteFile(String filePath) {
         FileMetadata fileMetadata = getMetadataByFilePath(filePath);
-        FileStorageService storageService = resolveStorageService(fileMetadata.getPlatform());
-
-        storageService.delete(fileMetadata.getFilePath());
-        fileMetadataMapper.deleteById(fileMetadata.getId());
-
+        if (fileMetadataMapper.enqueueDelete(fileMetadata.getId()) != 1) {
+            throw new BusinessException("文件已删除");
+        }
         return fileMetadata.getFilePath();
     }
 

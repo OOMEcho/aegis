@@ -82,18 +82,20 @@ public class RoleServiceImpl implements RoleService {
     @Transactional(rollbackFor = Exception.class)
     public String updateStatus(Long id) {
         Role role = roleMapper.selectById(id);
-        if (ObjectUtils.isNotNull(role)) {
-            // 不能操作超级管理员角色
-            checkIsAdminRole(role.getRoleCode());
+        if (role == null) {
+            throw new BusinessException("角色不存在或已删除");
+        }
+        // 不能操作超级管理员角色
+        checkIsAdminRole(role.getRoleCode());
 
-            if (CommonConstants.NORMAL_STATUS.equals(role.getStatus())) {
-                role.setStatus(CommonConstants.DISABLE_STATUS);
-            } else {
-                role.setStatus(CommonConstants.NORMAL_STATUS);
-            }
+        if (CommonConstants.NORMAL_STATUS.equals(role.getStatus())) {
+            role.setStatus(CommonConstants.DISABLE_STATUS);
+        } else {
+            role.setStatus(CommonConstants.NORMAL_STATUS);
+        }
 
-            roleMapper.updateById(role);
-
+        if (roleMapper.updateById(role) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
         }
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -102,24 +104,26 @@ public class RoleServiceImpl implements RoleService {
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
         Role role = roleMapper.selectById(id);
-        if (ObjectUtils.isNotNull(role)) {
-            // 不能操作超级管理员角色
-            checkIsAdminRole(role.getRoleCode());
+        if (role == null) {
+            throw new BusinessException("角色不存在或已删除");
+        }
+        // 不能操作超级管理员角色
+        checkIsAdminRole(role.getRoleCode());
 
-            LambdaQueryWrapper<UserRole> userRoleWrapper = new LambdaQueryWrapper<>();
-            userRoleWrapper.eq(UserRole::getRoleId, id);
-            if (userRoleMapper.selectCount(userRoleWrapper) > 0) {
-                throw new BusinessException(String.format("%1$s已分配，不能删除", role.getRoleName()));
-            }
+        LambdaQueryWrapper<UserRole> userRoleWrapper = new LambdaQueryWrapper<>();
+        userRoleWrapper.eq(UserRole::getRoleId, id);
+        if (userRoleMapper.selectCount(userRoleWrapper) > 0) {
+            throw new BusinessException(String.format("%1$s已分配，不能删除", role.getRoleName()));
+        }
 
-            // 删除角色与权限关联
-            rolePermissionMapper.delete(new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, id));
+        // 删除角色与权限关联
+        rolePermissionMapper.delete(new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, id));
 
-            // 删除角色与部门关联
-            roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getRoleId, id));
+        // 删除角色与部门关联
+        roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getRoleId, id));
 
-            roleMapper.deleteById(id);
-
+        if (roleMapper.deleteById(id) != 1) {
+            throw new BusinessException("角色不存在或已删除");
         }
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -167,7 +171,9 @@ public class RoleServiceImpl implements RoleService {
 
         role.setUpdateBy(SecurityUtils.getUserId());
 
-        roleMapper.updateById(role);
+        if (roleMapper.updateById(role) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -188,7 +194,10 @@ public class RoleServiceImpl implements RoleService {
         updateRole.setDeptCheckStrictly(dto.getDeptCheckStrictly());
         updateRole.setDataScope(dto.getDataScope());
 
-        roleMapper.updateById(updateRole);
+        updateRole.setVersion(dto.getVersion());
+        if (roleMapper.updateById(updateRole) != 1) {
+            throw new BusinessException("角色已更新，请刷新后重试");
+        }
 
         // 先删除角色与部门关联
         roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getRoleId, dto.getId()));
@@ -299,6 +308,7 @@ public class RoleServiceImpl implements RoleService {
         }
 
         RoleWithDeptVO roleWithDeptVO = new RoleWithDeptVO();
+        roleWithDeptVO.setVersion(role.getVersion());
         roleWithDeptVO.setDataScope(role.getDataScope());
         roleWithDeptVO.setDeptCheckStrictly(role.getDeptCheckStrictly());
         roleWithDeptVO.setCheckedKeys(roleDeptMapper.selectDeptListByRoleId(roleId, role.getDeptCheckStrictly()));

@@ -11,6 +11,7 @@ import com.aegis.modules.file.domain.vo.BatchUploadResult;
 import com.aegis.modules.file.mapper.FileMetadataMapper;
 import com.aegis.modules.file.service.FileService;
 import com.aegis.modules.file.service.impl.FileServiceImpl;
+import com.aegis.modules.file.task.FileDeletionTask;
 import com.aegis.utils.SecurityUtils;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,5 +92,21 @@ class FileOperationTests {
 
     private MultipartFile file(String name) {
         return new MockMultipartFile("files", name, "text/plain", new byte[]{1});
+    }
+
+    @Test
+    void failedDeletionRemainsPendingUntilStorageSucceeds() {
+        FileMetadata file = new FileMetadata().setId(42L).setPlatform("LOCAL").setFilePath("example");
+        when(mapper.pendingDeletes()).thenReturn(Collections.singletonList(file));
+        when(mapper.claimDelete(42L)).thenReturn(1, 0, 1);
+        when(factory.getFileStorageService(StoragePlatform.LOCAL)).thenReturn(storage);
+        doThrow(new BusinessException("retry")).doNothing().when(storage).delete("example");
+        FileDeletionTask task = new FileDeletionTask(mapper, factory);
+        task.removePendingFiles();
+        task.removePendingFiles();
+        verify(mapper, never()).finishDelete(42L);
+        task.removePendingFiles();
+        verify(storage, times(2)).delete("example");
+        verify(mapper).finishDelete(42L);
     }
 }

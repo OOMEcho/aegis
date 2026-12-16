@@ -1,6 +1,5 @@
 package com.aegis.modules.log.service.impl;
 
-import cn.idev.excel.FastExcel;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.modules.log.domain.dto.SysOperateLogDTO;
 import com.aegis.modules.log.domain.entity.SysOperateLog;
@@ -14,9 +13,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
-import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import javax.servlet.http.HttpServletResponse;
 
 /**
  * 系统操作日志业务实现层
@@ -38,11 +39,20 @@ public class SysOperateLogServiceImpl implements SysOperateLogService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public void export(SysOperateLogDTO dto, HttpServletResponse response) {
         ResponseUtils.setExcelResponse(response);
-        LambdaQueryWrapper<SysOperateLog> queryWrapper = getQueryWrapper(dto);
         try {
-            FastExcel.write(response.getOutputStream(), SysOperateLog.class).sheet("操作日志").doWrite(sysOperateLogMapper.selectList(queryWrapper));
+            LogExporter.write(response.getOutputStream(), "操作日志", SysOperateLog.class,
+                    (cursor, limit) -> {
+                        LambdaQueryWrapper<SysOperateLog> query = getQueryWrapper(dto);
+                        if (cursor != null) {
+                            query.and(w -> w.lt(SysOperateLog::getOperateTime, cursor.getOperateTime())
+                                    .or().eq(SysOperateLog::getOperateTime, cursor.getOperateTime())
+                                    .lt(SysOperateLog::getId, cursor.getId()));
+                        }
+                        return sysOperateLogMapper.selectExportBatch(query, limit);
+                    });
         } catch (IOException e) {
             log.error("操作日志导出失败", e);
             throw new RuntimeException("操作日志导出失败", e);
@@ -58,7 +68,7 @@ public class SysOperateLogServiceImpl implements SysOperateLogService {
                 .ge(dto.getBeginTime() != null, SysOperateLog::getOperateTime, dto.getBeginTime())
                 .lt(dto.getEndTime() != null, SysOperateLog::getOperateTime,
                         dto.getEndTime() == null ? null : dto.getEndTime().plusDays(1))
-                .orderByDesc(SysOperateLog::getOperateTime);
+                .orderByDesc(SysOperateLog::getOperateTime, SysOperateLog::getId);
         return queryWrapper;
     }
 }

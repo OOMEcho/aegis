@@ -30,4 +30,24 @@
         file_path,file_size,content_type,platform,
         upload_time,md5
     </sql>
+    <update id="enqueueDelete">
+        UPDATE t_file_metadata SET deleted = 1, delete_after = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="pendingDeletes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM t_file_metadata
+        WHERE deleted = 1 AND delete_after &lt;= NOW()
+        ORDER BY delete_after, id LIMIT 50
+    </select>
+
+    <!-- 领取后若进程中断或删除失败，五分钟后自动重试。 -->
+    <update id="claimDelete">
+        UPDATE t_file_metadata SET delete_after = DATE_ADD(NOW(), INTERVAL 5 MINUTE)
+        WHERE id = #{id} AND deleted = 1 AND delete_after &lt;= NOW()
+    </update>
+
+    <update id="finishDelete">
+        UPDATE t_file_metadata SET delete_after = NULL WHERE id = #{id} AND deleted = 1
+    </update>
 </mapper>

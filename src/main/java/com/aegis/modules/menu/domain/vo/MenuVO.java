@@ -21,6 +21,8 @@ public class MenuVO {
     @ApiModelProperty("主键ID")
     private Long id;
 
+    private Integer version;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @ApiModelProperty("创建时间")
     private Date createTime;

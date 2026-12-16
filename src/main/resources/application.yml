@@ -123,6 +123,12 @@ knife4j:
     password: aegis # 密码
 
 task:
+  # 物理清理默认关闭。开启后按自然日保留，天数小于等于 0 的类别不清理。
+  log-retention:
+    enabled: ${LOG_RETENTION_ENABLED:false}
+    login-days: ${LOGIN_LOG_RETENTION_DAYS:0}
+    operation-days: ${OPERATION_LOG_RETENTION_DAYS:0}
+    cron: "${LOG_RETENTION_CRON:0 0 3 * * ?}"
   scheduling:
     enabled: true # 是否启用定时任务
 

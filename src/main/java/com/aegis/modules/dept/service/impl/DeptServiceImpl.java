@@ -82,7 +82,9 @@ public class DeptServiceImpl implements DeptService {
             throw new BusinessException("部门存在用户,不允许删除");
         }
 
-        deptMapper.deleteById(id);
+        if (deptMapper.deleteById(id) != 1) {
+            throw new BusinessException("部门不存在或已删除");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -151,7 +153,9 @@ public class DeptServiceImpl implements DeptService {
 
         dept.setUpdateBy(SecurityUtils.getUserId());
 
-        deptMapper.updateById(dept);
+        if (deptMapper.updateById(dept) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         if (CommonConstants.NORMAL_STATUS.equals(dept.getStatus()) && StrUtil.isNotEmpty(dept.getAncestors()) && !CommonConstants.DEPT_ANCESTOR_ID.equals(dept.getAncestors())) {
             // 如果该部门是启动状态，则启动该部门的所有上级部门
@@ -276,7 +280,10 @@ public class DeptServiceImpl implements DeptService {
             return;
         }
         LambdaUpdateWrapper<Dept> updateWrapper = new LambdaUpdateWrapper<>();
-        updateWrapper.set(Dept::getStatus, CommonConstants.NORMAL_STATUS).in(Dept::getId, deptIds);
+        updateWrapper.set(Dept::getStatus, CommonConstants.NORMAL_STATUS)
+                .setSql("version = version + 1")
+                .ne(Dept::getStatus, CommonConstants.NORMAL_STATUS)
+                .in(Dept::getId, deptIds);
         deptMapper.update(updateWrapper);
     }
 }

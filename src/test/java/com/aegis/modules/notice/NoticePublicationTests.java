@@ -54,6 +54,18 @@ class NoticePublicationTests {
         assertThat(postponed.getStatus()).isEqualTo("0");
     }
 
+    @Test
+    void staleDraftCannotOverwritePublishedContent() {
+        NoticeDTO dto = new NoticeDTO();
+        dto.setId(10L);
+        dto.setVersion(1);
+        Notice existing = new Notice();
+        existing.setVersion(2);
+        when(noticeMapper.selectOne(any())).thenReturn(existing);
+        assertThatThrownBy(() -> service.update(dto)).hasMessageContaining("刷新");
+        verifyNoInteractions(convert, noticeUserMapper);
+    }
+
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
@@ -134,7 +146,9 @@ class NoticePublicationTests {
     void editingPublishedNoticeDoesNotChangeDeliveryOrSendAgain() {
         NoticeDTO dto = new NoticeDTO();
         dto.setId(10L);
+        dto.setVersion(2);
         Notice published = new Notice();
+        published.setVersion(2);
         published.setStatus("1");
         when(noticeMapper.selectOne(any())).thenReturn(published);
 

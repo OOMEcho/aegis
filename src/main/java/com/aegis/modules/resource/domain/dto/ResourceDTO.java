@@ -25,6 +25,9 @@ public class ResourceDTO extends PageDTO {
     @NotNull(message = "ID不能为空", groups = {ValidGroup.Update.class})
     private Long id;
 
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @ApiModelProperty("请求方法(GET/POST/PUT/DELETE/ALL)")
     @NotBlank(message = "请求方法不能为空", groups = {ValidGroup.Create.class, ValidGroup.Update.class})
     private String requestMethod;

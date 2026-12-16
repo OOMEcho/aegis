@@ -6,6 +6,7 @@
 
     <resultMap id="BaseResultMap" type="com.aegis.modules.log.domain.entity.SysOperateLog">
         <id property="id" column="id"/>
+        <result property="traceId" column="trace_id"/>
         <result property="moduleTitle" column="module_title"/>
         <result property="businessType" column="business_type"/>
         <result property="requestUrl" column="request_url"/>
@@ -23,8 +24,21 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,module_title,business_type,request_url,request_ip,request_local,
+        id,trace_id,module_title,business_type,request_url,request_ip,request_local,
         request_type,request_method,request_args,response_result,error_message,
         operate_user,operate_time,deplete_time,operate_status
     </sql>
+
+    <!-- 每批读取前释放上一批的会话缓存，仅使用服务端构造的查询条件。 -->
+    <select id="selectExportBatch" resultMap="BaseResultMap" flushCache="true" useCache="false">
+        SELECT <include refid="Base_Column_List"/> FROM t_sys_operate_log
+        ${ew.customSqlSegment}
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteExpired">
+        DELETE FROM t_sys_operate_log
+        WHERE operate_time &lt; #{cutoff}
+        ORDER BY operate_time, id LIMIT 1000
+    </delete>
 </mapper>

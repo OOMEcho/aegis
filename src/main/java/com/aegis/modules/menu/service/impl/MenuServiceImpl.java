@@ -161,7 +161,9 @@ public class MenuServiceImpl implements MenuService {
         String newPath = menu.getPath();
 
         menu.setUpdateBy(SecurityUtils.getUserId());
-        menuMapper.updateById(menu);
+        if (menuMapper.updateById(menu) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         // 如果路径发生变化，需要级联更新所有子孙菜单的路径
         if (!oldPath.equals(newPath)) {
@@ -421,7 +423,9 @@ public class MenuServiceImpl implements MenuService {
         if (parentMenu != null && CommonConstants.DISABLE_STATUS.equals(parentMenu.getStatus())) {
             parentMenu.setStatus(CommonConstants.NORMAL_STATUS);
             parentMenu.setUpdateBy(SecurityUtils.getUserId());
-            menuMapper.updateById(parentMenu);
+            if (menuMapper.updateById(parentMenu) != 1) {
+                throw new BusinessException("数据已更新或删除，请刷新后重试");
+            }
 
             // 继续向上递归
             updateParentMenuStatusNormal(parentMenu);

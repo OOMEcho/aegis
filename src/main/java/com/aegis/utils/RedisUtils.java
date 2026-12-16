@@ -24,6 +24,10 @@ public final class RedisUtils {
 
     private final StringRedisTemplate redisTemplate;
 
+    public List<String> multiGet(List<String> keys) {
+        return redisTemplate.opsForValue().multiGet(keys);
+    }
+
     /**
      * 数据缓存至Redis
      */

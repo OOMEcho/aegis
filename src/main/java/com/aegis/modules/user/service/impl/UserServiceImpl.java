@@ -1,11 +1,11 @@
 package com.aegis.modules.user.service.impl;
 
-import java.util.Collections;
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.datascope.DataPermissionContext;
 import com.aegis.common.datascope.DataPermissionHandler;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.common.exception.BusinessException;
+import com.aegis.config.security.customize.TokenService;
 import com.aegis.modules.dept.domain.entity.Dept;
 import com.aegis.modules.dept.mapper.DeptMapper;
 import com.aegis.modules.user.domain.dto.UserDTO;
@@ -18,7 +18,6 @@ import com.aegis.modules.user.service.UserConvert;
 import com.aegis.modules.user.service.UserDataAccess;
 import com.aegis.modules.user.service.UserService;
 import com.aegis.utils.PageUtils;
-import com.aegis.config.security.customize.TokenService;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
@@ -27,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -109,7 +109,9 @@ public class UserServiceImpl implements UserService {
         userDataAccess.checkSensitiveTarget(user, scope);
         user.setStatus(CommonConstants.NORMAL_STATUS.equals(user.getStatus())
                 ? CommonConstants.DISABLE_STATUS : CommonConstants.NORMAL_STATUS);
-        userMapper.updateById(user);
+        if (userMapper.updateById(user) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
         if (CommonConstants.DISABLE_STATUS.equals(user.getStatus())) {
             tokenService.invalidateSessionAfterCommit(user.getUsername());
         }
@@ -202,9 +204,12 @@ public class UserServiceImpl implements UserService {
 
         User user = new User();
         user.setId(id);
+        user.setVersion(existing.getVersion());
         user.setPassword(SecurityUtils.encryptPassword(CommonConstants.DEFAULT_PASSWORD));
         user.setUpdateBy(SecurityUtils.getUserId());
-        userMapper.updateById(user);
+        if (userMapper.updateById(user) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
         tokenService.invalidateSessionAfterCommit(existing.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;
@@ -283,9 +288,9 @@ public class UserServiceImpl implements UserService {
             return;
         }
 
-        for (UserVO userVo : userList) {
-            userVo.setOnline(tokenService.isOnline(userVo.getUsername()));
-        }
+        Set<String> online = tokenService.onlineUsers(userList.stream().map(UserVO::getUsername)
+                .collect(Collectors.toList()));
+        userList.forEach(user -> user.setOnline(online.contains(user.getUsername())));
     }
 
     private void setRoleInfo(List<UserVO> records) {
@@ -293,8 +298,12 @@ public class UserServiceImpl implements UserService {
             return;
         }
 
-        for (UserVO userVo : records) {
-            userVo.setRoleList(userRoleMapper.selectRoleByUserId(userVo.getId()));
+        List<Long> ids = records.stream().map(UserVO::getId).collect(Collectors.toList());
+        Map<Long, UserVO> users = userRoleMapper.selectRolesByUsers(ids).stream()
+                .collect(Collectors.toMap(UserVO::getId, user -> user));
+        for (UserVO user : records) {
+            UserVO bound = users.get(user.getId());
+            user.setRoleList(bound == null ? Collections.emptyList() : bound.getRoleList());
         }
     }
 
