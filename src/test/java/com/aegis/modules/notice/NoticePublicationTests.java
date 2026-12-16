@@ -40,6 +40,20 @@ class NoticePublicationTests {
     private final NoticeConvert convert = mock(NoticeConvert.class);
     private final NoticeServiceImpl service = new NoticeServiceImpl(noticeMapper, noticeUserMapper, convert);
 
+    @Test
+    void scheduledPublicationRechecksTimeAfterLocking() {
+        Notice postponed = new Notice();
+        postponed.setStatus("0");
+        postponed.setTargetType(1);
+        postponed.setPublishTime(new java.util.Date(System.currentTimeMillis() + 60000));
+        when(noticeMapper.selectOne(any())).thenReturn(postponed);
+
+        service.doPublish(10L, null);
+
+        verifyNoInteractions(noticeUserMapper);
+        assertThat(postponed.getStatus()).isEqualTo("0");
+    }
+
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
@@ -96,6 +110,7 @@ class NoticePublicationTests {
             Notice pending = new Notice();
             pending.setId(10L);
             pending.setStatus("0");
+            pending.setPublishTime(new java.util.Date(0));
             pending.setTargetType(1);
             when(noticeMapper.selectOne(any())).thenReturn(pending);
             when(noticeMapper.updateById(pending)).thenAnswer(call ->

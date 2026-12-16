@@ -73,9 +73,9 @@ public class UserServiceImpl implements UserService {
                         .or()
                         .apply("dept_id IN (SELECT id FROM t_dept WHERE FIND_IN_SET({0}, ancestors))", dto.getDeptId())
                 )
-                .between(ObjectUtils.isNotNull(dto.getBeginTime()) && ObjectUtils.isNotNull(dto.getEndTime()),
-                        User::getCreateTime,
-                        dto.getBeginTime(), dto.getEndTime());
+                .ge(dto.getBeginTime() != null, User::getCreateTime, dto.getBeginTime())
+                .lt(dto.getEndTime() != null, User::getCreateTime,
+                        dto.getEndTime() == null ? null : dto.getEndTime().plusDays(1));
 
         PageVO<UserVO> pageResult = PageUtils.of(dto).pagingAndConvert(userMapper, queryWrapper, userConvert::toUserVo);
         setOnlineStatus(pageResult.getRecords());
@@ -92,7 +92,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("用户不存在");
         }
         UserVO userVo = userConvert.toUserVo(user);
-        userVo.setRoleList(userRoleMapper.selectRoleByUserId(userVo.getId()));
+        userVo.setRoleList(userRoleMapper.selectBoundRoles(userVo.getId()));
         if (user.getDeptId() != null) {
             userVo.setDept(deptMapper.selectById(user.getDeptId()));
         }
@@ -124,7 +124,9 @@ public class UserServiceImpl implements UserService {
 
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, id));
 
-        userMapper.deleteById(id);
+        if (userMapper.retireUser(id, scope.getUserId()) != 1) {
+            throw new BusinessException("用户不存在或已删除");
+        }
         tokenService.invalidateSessionAfterCommit(user.getUsername());
 
         return CommonConstants.SUCCESS_MESSAGE;
@@ -138,21 +140,14 @@ public class UserServiceImpl implements UserService {
         Set<Long> roleIds = requestedRoles(dto.getRoleIds());
         userDataAccess.checkRoleChanges(scope, roleIds, Collections.emptySet());
 
-        LambdaQueryWrapper<User> userQueryWrapper = new LambdaQueryWrapper<>();
-        userQueryWrapper.and(w -> {
-            w.eq(User::getUsername, dto.getUsername());
-            if (StringUtils.isNotBlank(dto.getPhone())) {
-                w.or().eq(User::getPhone, dto.getPhone());
-            }
-            if (StringUtils.isNotBlank(dto.getEmail())) {
-                w.or().eq(User::getEmail, dto.getEmail());
-            }
-        });
-        if (userMapper.selectCount(userQueryWrapper) > 0) {
-            throw new BusinessException("用户名、手机号或邮箱已存在");
+        if (userMapper.countByUsernameIncludingDeleted(dto.getUsername()) > 0) {
+            throw new BusinessException("用户名已被占用，已删除账号的用户名不能复用");
         }
-
+        userMapper.checkContacts(null, dto.getEmail(), dto.getPhone());
         User user = userConvert.toUser(dto);
+        if (StringUtils.isBlank(user.getPhone())) {
+            user.setPhone(null);
+        }
         user.setPassword(SecurityUtils.encryptPassword(CommonConstants.DEFAULT_PASSWORD));
         user.setCreateBy(SecurityUtils.getUserId());
         userMapper.insert(user);
@@ -184,36 +179,9 @@ public class UserServiceImpl implements UserService {
 
         User user = userConvert.toUser(dto);
 
-        LambdaQueryWrapper<User> userQueryWrapper = new LambdaQueryWrapper<>();
-        userQueryWrapper.ne(User::getId, dto.getId())
-                .and(w -> {
-                    boolean hasCondition = false;
-                    if (StringUtils.isNotBlank(dto.getPhone())) {
-                        w.eq(User::getPhone, dto.getPhone());
-                        hasCondition = true;
-                    }
-                    if (StringUtils.isNotBlank(dto.getEmail())) {
-                        if (hasCondition) {
-                            w.or();
-                        }
-                        w.eq(User::getEmail, dto.getEmail());
-                        hasCondition = true;
-                    }
-                    if (!hasCondition) {
-                        // 无需校验，添加恒假条件跳过查询
-                        w.apply("1 = 0");
-                    }
-                });
-        if (userMapper.selectCount(userQueryWrapper) > 0) {
-            throw new BusinessException("手机号或邮箱已存在");
-        }
-
+        userMapper.checkContacts(dto.getId(), dto.getEmail(), dto.getPhone());
         user.setUpdateBy(SecurityUtils.getUserId());
-        if (StringUtils.isBlank(dto.getNickname())) {
-            // nickname为空时保持原昵称不变，不覆盖
-            user.setNickname(null);
-        }
-        userMapper.updateById(user);
+        userMapper.updateProfileFields(user);
 
         // 未传角色列表时保留原角色，显式传空列表时撤销现有角色
         if (dto.getRoleIds() != null) {

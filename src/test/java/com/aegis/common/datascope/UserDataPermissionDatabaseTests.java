@@ -60,10 +60,19 @@ class UserDataPermissionDatabaseTests {
                     + "(7, 20, 'operator'), (8, 10, 'in-scope-1'), (9, 10, 'in-scope-2'), "
                     + "(30, 20, 'out-of-scope') ");
 
+            sql.execute("UPDATE t_user SET create_time='2026-12-16 23:59:59' WHERE id=8");
+            sql.execute("UPDATE t_user SET create_time='2026-12-17 00:00:00' WHERE id=9");
+            sql.execute("CREATE TABLE t_role(id BIGINT PRIMARY KEY, role_name VARCHAR(20), role_code VARCHAR(20), "
+                    + "status CHAR(1), deleted INT, order_num INT)");
+            sql.execute("CREATE TABLE t_user_role(user_id BIGINT, role_id BIGINT)");
+            sql.execute("INSERT INTO t_role VALUES (1,'active','a','0',0,1),(2,'disabled','b','1',0,2),(3,'deleted','c','0',1,3)");
+            sql.execute("INSERT INTO t_user_role VALUES (8,1),(8,2),(8,3),(9,1)");
+
             MybatisConfiguration configuration = new MybatisConfiguration(
                     new Environment("user-data-permission", new JdbcTransactionFactory(), dataSource));
             configuration.addInterceptor(new MybatisPlusConfig().mybatisPlusInterceptor());
             configuration.addMapper(UserMapper.class);
+            configuration.addMapper(UserRoleMapper.class);
             SqlSessionFactory factory = new MybatisSqlSessionFactoryBuilder().build(configuration);
             try (SqlSession session = factory.openSession()) {
                 UserMapper userMapper = session.getMapper(UserMapper.class);
@@ -82,7 +91,7 @@ class UserDataPermissionDatabaseTests {
                 });
                 UserDataAccess access = new UserDataAccess(userMapper, mock(RoleMapper.class),
                         mock(DeptMapper.class), mock(PermissionMapper.class));
-                UserServiceImpl service = new UserServiceImpl(userMapper, mock(DeptMapper.class), mock(UserRoleMapper.class),
+                UserServiceImpl service = new UserServiceImpl(userMapper, mock(DeptMapper.class), session.getMapper(UserRoleMapper.class),
                         convert, mock(TokenService.class), permissions, access);
 
                 UserDTO filter = new UserDTO();
@@ -90,7 +99,13 @@ class UserDataPermissionDatabaseTests {
                 PageVO<UserVO> page = service.pageList(filter);
                 assertThat(page.getRecords()).extracting(UserVO::getId).hasSize(1).allMatch(new HashSet<>(Arrays.asList(8L, 9L))::contains);
                 assertThat(page.getTotal()).isEqualTo(2L);
-                assertThat(service.detail(8L).getId()).isEqualTo(8L);
+                filter.setBeginTime(java.time.LocalDate.of(2026, 12, 16));
+                filter.setEndTime(filter.getBeginTime());
+                PageVO<UserVO> day = service.pageList(filter);
+                assertThat(day.getTotal()).isEqualTo(1L);
+                assertThat(day.getRecords().get(0).getId()).isEqualTo(8L);
+                assertThat(day.getRecords().get(0).getRoleList()).extracting("roleName").containsExactly("active");
+                assertThat(service.detail(8L).getRoleList()).extracting("id").containsExactlyInAnyOrder(1L, 2L);
                 assertThatThrownBy(() -> service.detail(30L)).isInstanceOf(BusinessException.class);
                 assertThatThrownBy(() -> service.updateStatus(30L)).isInstanceOf(BusinessException.class);
 

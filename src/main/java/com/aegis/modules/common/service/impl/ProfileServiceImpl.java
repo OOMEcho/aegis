@@ -234,13 +234,10 @@ public class ProfileServiceImpl implements ProfileService {
             throw new BusinessException("两次密码不一致");
         }
 
-        LambdaQueryWrapper<User> userQueryWrapper = new LambdaQueryWrapper<>();
-        userQueryWrapper.eq(User::getUsername, dto.getUsername())
-                .or()
-                .eq(User::getEmail, dto.getEmail());
-        if (userMapper.selectCount(userQueryWrapper) > 0) {
-            throw new BusinessException("用户名或邮箱已存在");
+        if (userMapper.countByUsernameIncludingDeleted(dto.getUsername()) > 0) {
+            throw new BusinessException("用户名已被占用，已删除账号的用户名不能复用");
         }
+        userMapper.checkContacts(null, dto.getEmail(), null);
 
         User user = new User();
         user.setUsername(dto.getUsername());
@@ -274,25 +271,7 @@ public class ProfileServiceImpl implements ProfileService {
     public String updateProfile(UserUpdateDTO dto) {
         User currentUser = SecurityUtils.getCurrentUser();
 
-        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
-        wrapper.ne(User::getId, currentUser.getId());
-
-        boolean hasEmail = StringUtils.isNotBlank(dto.getEmail());
-        boolean hasPhone = StringUtils.isNotBlank(dto.getPhone());
-
-        if (hasEmail && hasPhone) {
-            wrapper.and(w -> w.eq(User::getEmail, dto.getEmail())
-                    .or()
-                    .eq(User::getPhone, dto.getPhone()));
-        } else if (hasEmail) {
-            wrapper.eq(User::getEmail, dto.getEmail());
-        } else if (hasPhone) {
-            wrapper.eq(User::getPhone, dto.getPhone());
-        }
-
-        if ((hasEmail || hasPhone) && userMapper.selectCount(wrapper) > 0) {
-            throw new BusinessException("邮箱或手机号已存在");
-        }
+        userMapper.checkContacts(currentUser.getId(), dto.getEmail(), dto.getPhone());
 
         User user = new User();
         user.setId(currentUser.getId());
@@ -300,8 +279,7 @@ public class ProfileServiceImpl implements ProfileService {
         user.setPhone(dto.getPhone());
         user.setSex(dto.getSex());
         user.setEmail(dto.getEmail());
-
-        userMapper.updateById(user);
+        userMapper.updateProfileFields(user);
 
         return CommonConstants.SUCCESS_MESSAGE;
     }

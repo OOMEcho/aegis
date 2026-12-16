@@ -73,7 +73,9 @@ public class MenuServiceImpl implements MenuService {
         // 删除菜单与权限的关联
         menuPermissionMapper.delete(new LambdaQueryWrapper<MenuPermission>().eq(MenuPermission::getMenuId, id));
 
-        menuMapper.deleteById(id);
+        if (menuMapper.deleteById(id) != 1) {
+            throw new BusinessException("记录不存在或已删除");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }

@@ -70,14 +70,6 @@ public class Menu implements Serializable {
     private Date updateTime;
 
     /**
-     * 逻辑删除标记(0=正常,1=删除)
-     */
-    @ApiModelProperty("逻辑删除标记(0=正常,1=删除)")
-    @TableLogic
-    @TableField(value = "deleted")
-    private Integer deleted;
-
-    /**
      * 版本号,用于乐观锁
      */
     @ApiModelProperty("版本号,用于乐观锁")

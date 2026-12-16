@@ -68,4 +68,13 @@
         <include refid="UserWithPermissions"/>
           AND u.username = #{username}
     </select>
+    <select id="countByUsernameIncludingDeleted" resultType="int">
+        SELECT COUNT(*) FROM t_user WHERE username = #{username}
+    </select>
+
+    <update id="retireUser">
+        UPDATE t_user SET deleted = 1, email = NULL, phone = NULL,
+            version = version + 1, update_by = #{operatorId}, update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND deleted = 0
+    </update>
 </mapper>

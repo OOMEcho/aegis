@@ -88,7 +88,7 @@ public class ProfileController {
     @PutMapping("/updateProfile")
     @PreventDuplicateSubmit
     @OperationLog(moduleTitle = "修改个人信息", businessType = BusinessType.UPDATE)
-    public String updateProfile(@RequestBody UserUpdateDTO dto) {
+    public String updateProfile(@Validated(UserUpdateDTO.Profile.class) @RequestBody UserUpdateDTO dto) {
         return profileService.updateProfile(dto);
     }
 

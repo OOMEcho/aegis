@@ -15,6 +15,9 @@ import java.util.List;
  */
 public interface UserRoleMapper extends BaseMapper<UserRole> {
 
+    /** 编辑回显保留停用角色，认证和权限计算仍只读取启用角色。 */
+    List<Role> selectBoundRoles(Long userId);
+
     /**
      * 根据用户ID获取角色列表
      *

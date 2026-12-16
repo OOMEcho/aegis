@@ -12,7 +12,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.stereotype.Service;
 
 import javax.servlet.http.HttpServletResponse;
@@ -54,7 +53,9 @@ public class SysLoginLogServiceImpl implements SysLoginLogService {
         queryWrapper.like(StringUtils.isNotBlank(dto.getLoginLocal()), SysLoginLog::getLoginLocal, dto.getLoginLocal())
                 .like(StringUtils.isNotBlank(dto.getLoginUsername()), SysLoginLog::getLoginUsername, dto.getLoginUsername())
                 .eq(StringUtils.isNotBlank(dto.getLoginStatus()), SysLoginLog::getLoginStatus, dto.getLoginStatus())
-                .between(ObjectUtils.isNotEmpty(dto.getBeginTime()) && ObjectUtils.isNotEmpty(dto.getEndTime()), SysLoginLog::getLoginTime, dto.getBeginTime(), dto.getEndTime())
+                .ge(dto.getBeginTime() != null, SysLoginLog::getLoginTime, dto.getBeginTime())
+                .lt(dto.getEndTime() != null, SysLoginLog::getLoginTime,
+                        dto.getEndTime() == null ? null : dto.getEndTime().plusDays(1))
                 .orderByDesc(SysLoginLog::getLoginTime);
         return queryWrapper;
     }

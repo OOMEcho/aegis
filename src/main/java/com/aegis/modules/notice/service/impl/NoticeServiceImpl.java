@@ -169,6 +169,10 @@ public class NoticeServiceImpl implements NoticeService {
         }
 
         if (userId == null) {
+            // 扫描与加锁之间管理员可能已延期，手动发布不受计划时间限制。
+            if (notice.getPublishTime() == null || notice.getPublishTime().after(new Date())) {
+                return;
+            }
             userId = CommonConstants.SUPER_ADMIN_ID;
         }
 

@@ -94,6 +94,12 @@ public class GlobalExceptionHandler {
         return Result.error(ResultCodeEnum.BAD_REQUEST.getCode(), e.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Result<?> handleDuplicateKey() {
+        return Result.error(ResultCodeEnum.BAD_REQUEST.getCode(), "数据已存在，请核对唯一字段或刷新后重试");
+    }
+
     /**
      * 处理系统异常
      */

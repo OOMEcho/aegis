@@ -14,6 +14,12 @@
         id,user_id,role_id
     </sql>
 
+    <select id="selectBoundRoles" resultType="com.aegis.modules.role.domain.entity.Role">
+        SELECT r.*
+        FROM t_role r JOIN t_user_role ur ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId} AND r.deleted = 0
+    </select>
+
     <select id="selectRoleByUserId" resultType="com.aegis.modules.role.domain.entity.Role">
         SELECT r.*
         FROM t_role r

@@ -55,7 +55,9 @@ public class SysOperateLogServiceImpl implements SysOperateLogService {
                 .like(StringUtils.isNotBlank(dto.getOperateUser()), SysOperateLog::getOperateUser, dto.getOperateUser())
                 .eq(ObjectUtils.isNotEmpty(dto.getBusinessType()), SysOperateLog::getBusinessType, dto.getBusinessType())
                 .eq(StringUtils.isNotBlank(dto.getOperateStatus()), SysOperateLog::getOperateStatus, dto.getOperateStatus())
-                .between(ObjectUtils.isNotEmpty(dto.getBeginTime()) && ObjectUtils.isNotEmpty(dto.getEndTime()), SysOperateLog::getOperateTime, dto.getBeginTime(), dto.getEndTime())
+                .ge(dto.getBeginTime() != null, SysOperateLog::getOperateTime, dto.getBeginTime())
+                .lt(dto.getEndTime() != null, SysOperateLog::getOperateTime,
+                        dto.getEndTime() == null ? null : dto.getEndTime().plusDays(1))
                 .orderByDesc(SysOperateLog::getOperateTime);
         return queryWrapper;
     }
