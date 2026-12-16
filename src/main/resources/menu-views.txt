@@ -1,0 +1,16 @@
+/404
+/dashboard
+/file
+/log/login
+/log/operate
+/notice/list
+/notice/user
+/profile
+/system/dept
+/system/dictionary
+/system/menu
+/system/permission
+/system/resource
+/system/role
+/system/user
+/system/whitelist

@@ -9,6 +9,7 @@ import com.aegis.common.log.OperationLog;
 import com.aegis.modules.file.domain.dto.FileMetadataPageDTO;
 import com.aegis.modules.file.domain.dto.PresignedUploadCompleteDTO;
 import com.aegis.modules.file.domain.entity.FileMetadata;
+import com.aegis.modules.file.domain.vo.BatchUploadResult;
 import com.aegis.modules.file.service.FileService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -58,7 +59,7 @@ public class FileServiceController {
     @PreventDuplicateSubmit
     @RateLimiter(time = 60, count = 10)
     @OperationLog(moduleTitle = "批量文件上传", businessType = BusinessType.IMPORT)
-    public List<FileMetadata> uploadBatchFiles(@RequestParam("files") MultipartFile[] files, @RequestParam(value = "directory", required = false) String directory) {
+    public List<BatchUploadResult> uploadBatchFiles(@RequestParam("files") MultipartFile[] files, @RequestParam(value = "directory", required = false) String directory) {
         return fileService.uploadBatchFiles(files, directory);
     }
 

@@ -36,14 +36,6 @@ public class DictionaryController {
         return dictionaryService.pageList(dto);
     }
 
-    @ApiOperation("删除字典")
-    @DeleteMapping("/delete/{id}")
-    @PreventDuplicateSubmit
-    @OperationLog(moduleTitle = "删除字典", businessType = BusinessType.DELETE)
-    public String delete(@PathVariable("id") Long id) {
-        return dictionaryService.delete(id);
-    }
-
     @ApiOperation("新增字典")
     @PostMapping("/add")
     @PreventDuplicateSubmit

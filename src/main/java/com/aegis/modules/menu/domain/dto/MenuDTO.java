@@ -49,7 +49,7 @@ public class MenuDTO {
     private String name;
 
     @ApiModelProperty("路由地址")
-    @NotNull(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "路由地址不能为空")
+    @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "路由地址不能为空")
     private String path;
 
     @ApiModelProperty("菜单类型(D-目录,M-菜单)")

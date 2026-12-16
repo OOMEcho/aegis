@@ -82,7 +82,7 @@ public class LocalFileStorageServiceImpl extends AbstractFileStorageService {
     @Override
     public void delete(String filePath) {
         try {
-            FileUtil.del(filePath);
+            java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(filePath));
         } catch (Exception e) {
             log.error("删除本地文件失败: {}", filePath, e);
             throw new BusinessException("删除失败,请联系系统管理员");

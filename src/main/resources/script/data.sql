@@ -16,18 +16,18 @@ INSERT INTO `t_dept` (`id`, `create_by`, `update_by`, `create_time`, `update_tim
 INSERT INTO `t_dept` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `ancestors`, `parent_id`, `dept_name`, `order_num`, `leader`, `phone`, `email`, `status`) VALUES (1971212084414857218, 1, NULL, now(), now(), 0, 1, NULL, '0,1966151295895171074,1971211467696979969', 1971211467696979969, '后端开发', 1, NULL, NULL, NULL, '0');
 INSERT INTO `t_dept` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `ancestors`, `parent_id`, `dept_name`, `order_num`, `leader`, `phone`, `email`, `status`) VALUES (1971212149770502145, 1, NULL, now(), now(), 0, 1, NULL, '0,1966151295895171074,1971211467696979969', 1971211467696979969, '前端开发', 1, NULL, NULL, NULL, '0');
 
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971212744644444162, 1, NULL, now(), now(), 0, 1, '请求成功状态', '操作状态', 'OPERATION_STATUS', 1, '成功', '0', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971212812822855682, 1, NULL, now(), now(), 0, 1, '请求失败状态', '操作状态', 'OPERATION_STATUS', 2, '失败', '1', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971212982402760705, 1, NULL, now(), now(), 0, 1, '正常使用状态', '数据状态', 'DATA_STATUS', 1, '正常', '0', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213035355848706, 1, NULL, now(), now(), 0, 1, '暂停使用状态', '数据状态', 'DATA_STATUS', 2, '停用', '1', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213204281442306, 1, NULL, now(), now(), 0, 1, '性别为男', '用户性别', 'USER_GENDER', 1, '男', '0', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213247025594370, 1, NULL, now(), now(), 0, 1, '性别为女', '用户性别', 'USER_GENDER', 2, '女', '1', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213614182383618, 1, NULL, now(), now(), 0, 1, '其他操作', '操作类型', 'BUSINESS_TYPE', 1, '其他', '0', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213660361670658, 1, NULL, now(), now(), 0, 1, '新增操作', '操作类型', 'BUSINESS_TYPE', 2, '新增', '1', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213719924981762, 1, NULL, now(), now(), 0, 1, '修改操作', '操作类型', 'BUSINESS_TYPE', 3, '修改', '2', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213804326961153, 1, NULL, now(), now(), 0, 1, '删除操作', '操作类型', 'BUSINESS_TYPE', 4, '删除', '3', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213845649244161, 1, NULL, now(), now(), 0, 1, '导出操作', '操作类型', 'BUSINESS_TYPE', 5, '导出', '4', '0');
-INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213882416513026, 1, NULL, now(), now(), 0, 1, '导入操作', '操作类型', 'BUSINESS_TYPE', 6, '导入', '5', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971212744644444162, 1, NULL, now(), now(), 1, '请求成功状态', '操作状态', 'OPERATION_STATUS', 1, '成功', '0', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971212812822855682, 1, NULL, now(), now(), 1, '请求失败状态', '操作状态', 'OPERATION_STATUS', 2, '失败', '1', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971212982402760705, 1, NULL, now(), now(), 1, '正常使用状态', '数据状态', 'DATA_STATUS', 1, '正常', '0', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213035355848706, 1, NULL, now(), now(), 1, '暂停使用状态', '数据状态', 'DATA_STATUS', 2, '停用', '1', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213204281442306, 1, NULL, now(), now(), 1, '性别为男', '用户性别', 'USER_GENDER', 1, '男', '0', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213247025594370, 1, NULL, now(), now(), 1, '性别为女', '用户性别', 'USER_GENDER', 2, '女', '1', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213614182383618, 1, NULL, now(), now(), 1, '其他操作', '操作类型', 'BUSINESS_TYPE', 1, '其他', '0', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213660361670658, 1, NULL, now(), now(), 1, '新增操作', '操作类型', 'BUSINESS_TYPE', 2, '新增', '1', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213719924981762, 1, NULL, now(), now(), 1, '修改操作', '操作类型', 'BUSINESS_TYPE', 3, '修改', '2', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213804326961153, 1, NULL, now(), now(), 1, '删除操作', '操作类型', 'BUSINESS_TYPE', 4, '删除', '3', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213845649244161, 1, NULL, now(), now(), 1, '导出操作', '操作类型', 'BUSINESS_TYPE', 5, '导出', '4', '0');
+INSERT INTO `t_dictionary` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `version`, `remark`, `dict_name`, `dict_type`, `dict_sort`, `dict_label`, `dict_value`, `status`) VALUES (1971213882416513026, 1, NULL, now(), now(), 1, '导入操作', '操作类型', 'BUSINESS_TYPE', 6, '导入', '5', '0');
 
 INSERT INTO `t_whitelist` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `request_method`, `request_uri`, `description`, `status`) VALUES (1963484537937846274, NULL, NULL, now(), now(), 0, 1, NULL, 'GET', '/profile/generate/captcha', '获取滑块验证码', '0');
 INSERT INTO `t_whitelist` (`id`, `create_by`, `update_by`, `create_time`, `update_time`, `deleted`, `version`, `remark`, `request_method`, `request_uri`, `description`, `status`) VALUES (1963484964007829505, NULL, NULL, now(), now(), 0, 1, NULL, 'GET', '/profile/sendEmailCode', '发送邮箱验证码', '0');
@@ -92,7 +92,6 @@ INSERT INTO `t_permission` (`perm_code`, `perm_name`, `perm_type`, `status`, `re
 ('system:dept:delete:btn', '部门管理-删除(按钮)', 'B', '0', '按钮权限', 1),
 ('system:dict:add:btn', '字典管理-新增(按钮)', 'B', '0', '按钮权限', 1),
 ('system:dict:update:btn', '字典管理-修改(按钮)', 'B', '0', '按钮权限', 1),
-('system:dict:delete:btn', '字典管理-删除(按钮)', 'B', '0', '按钮权限', 1),
 ('system:whitelist:add:btn', '白名单管理-新增(按钮)', 'B', '0', '按钮权限', 1),
 ('system:whitelist:update:btn', '白名单管理-修改(按钮)', 'B', '0', '按钮权限', 1),
 ('system:whitelist:delete:btn', '白名单管理-删除(按钮)', 'B', '0', '按钮权限', 1),
@@ -157,7 +156,6 @@ INSERT INTO `t_permission` (`perm_code`, `perm_name`, `perm_type`, `status`, `re
 ('system:resource:add', '资源管理-新增', 'A', '0', '接口权限', 1),
 ('system:resource:update', '资源管理-修改', 'A', '0', '接口权限', 1),
 ('system:dict:list', '字典管理-分页列表', 'A', '0', '接口权限', 1),
-('system:dict:delete', '字典管理-删除', 'A', '0', '接口权限', 1),
 ('system:dict:add', '字典管理-新增', 'A', '0', '接口权限', 1),
 ('system:dict:update', '字典管理-修改', 'A', '0', '接口权限', 1),
 ('system:whitelist:list', '白名单管理-分页列表', 'A', '0', '接口权限', 1),
@@ -271,7 +269,6 @@ INSERT INTO `t_resource` (`request_method`, `request_uri`, `perm_code`, `status`
 ('POST', '/resources/add', 'system:resource:add', '0', '资源管理-新增', 1),
 ('PUT', '/resources/update', 'system:resource:update', '0', '资源管理-修改', 1),
 ('GET', '/dictionary/pageList', 'system:dict:list', '0', '字典管理-分页列表', 1),
-('DELETE', '/dictionary/delete/*', 'system:dict:delete', '0', '字典管理-删除', 1),
 ('POST', '/dictionary/add', 'system:dict:add', '0', '字典管理-新增', 1),
 ('PUT', '/dictionary/update', 'system:dict:update', '0', '字典管理-修改', 1),
 ('GET', '/whitelist/pageList', 'system:whitelist:list', '0', '白名单管理-分页列表', 1),
@@ -346,7 +343,6 @@ INSERT INTO `t_role_permission` (`role_id`, `perm_code`) VALUES
 (1974474475076329473,'system:dept:delete:btn'),
 (1974474475076329473,'system:dict:add:btn'),
 (1974474475076329473,'system:dict:update:btn'),
-(1974474475076329473,'system:dict:delete:btn'),
 (1974474475076329473,'system:whitelist:add:btn'),
 (1974474475076329473,'system:whitelist:update:btn'),
 (1974474475076329473,'system:whitelist:delete:btn'),
@@ -409,7 +405,6 @@ INSERT INTO `t_role_permission` (`role_id`, `perm_code`) VALUES
 (1974474475076329473, 'system:resource:add'),
 (1974474475076329473, 'system:resource:update'),
 (1974474475076329473, 'system:dict:list'),
-(1974474475076329473, 'system:dict:delete'),
 (1974474475076329473, 'system:dict:add'),
 (1974474475076329473, 'system:dict:update'),
 (1974474475076329473, 'system:whitelist:list'),

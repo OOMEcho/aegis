@@ -244,7 +244,6 @@ CREATE TABLE `t_dictionary`
     `update_by`   BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`     INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `remark`      VARCHAR(100)             DEFAULT NULL COMMENT '备注',
     `dict_name`   VARCHAR(32)     NOT NULL COMMENT '字典名称',
@@ -253,6 +252,7 @@ CREATE TABLE `t_dictionary`
     `dict_label`  VARCHAR(32)     NOT NULL COMMENT '字典标签',
     `dict_value`  VARCHAR(32)     NOT NULL COMMENT '字典键值',
     `status`      CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1停用)',
+    UNIQUE KEY `uk_dict_value` (`dict_type`, `dict_value`),
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_dict_dict_type` (`dict_type`)
 ) ENGINE = InnoDB

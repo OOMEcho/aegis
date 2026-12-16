@@ -49,13 +49,6 @@ public class DictionaryServiceImpl implements DictionaryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String delete(Long id) {
-        dictionaryMapper.deleteById(id);
-        return CommonConstants.SUCCESS_MESSAGE;
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
     public String add(DictionaryDTO dto) {
         if (isContainUpperCase(dto.getDictType())) {
             throw new BusinessException("字典类型必须为大写");
@@ -63,7 +56,7 @@ public class DictionaryServiceImpl implements DictionaryService {
 
         Dictionary dictionary = dictionaryConvert.toDictionary(dto);
 
-        // 检查是否存在相同的数据
+        // 同一类型内的字典值唯一，包含停用项
         checkSameDictionary(dictionary);
 
         dictionary.setCreateBy(SecurityUtils.getUserId());
@@ -79,9 +72,17 @@ public class DictionaryServiceImpl implements DictionaryService {
             throw new BusinessException("字典类型必须为大写");
         }
 
+        Dictionary existing = dictionaryMapper.selectById(dto.getId());
+        if (existing == null) {
+            throw new BusinessException("字典项不存在");
+        }
+        if (!existing.getDictType().equals(dto.getDictType()) || !existing.getDictValue().equals(dto.getDictValue())) {
+            throw new BusinessException("字典类型和键值创建后不可修改，请停用旧项后新增");
+        }
+
         Dictionary dictionary = dictionaryConvert.toDictionary(dto);
 
-        // 检查是否存在相同的数据
+        // 同一类型内的字典值唯一，包含停用项
         checkSameDictionary(dictionary);
 
         dictionary.setUpdateBy(SecurityUtils.getUserId());
@@ -102,18 +103,6 @@ public class DictionaryServiceImpl implements DictionaryService {
     }
 
     private void checkSameDictionary(Dictionary dictionary) {
-        LambdaQueryWrapper<Dictionary> sameQueryWrapper = new LambdaQueryWrapper<>();
-        sameQueryWrapper.eq(Dictionary::getDictName, dictionary.getDictName())
-                .eq(Dictionary::getDictType, dictionary.getDictType())
-                .eq(Dictionary::getDictLabel, dictionary.getDictLabel())
-                .eq(Dictionary::getDictValue, dictionary.getDictValue())
-                .ne(ObjectUtils.isNotNull(dictionary.getId()), Dictionary::getId, dictionary.getId());
-
-        Dictionary oldDictionary = dictionaryMapper.selectOne(sameQueryWrapper);
-        if (ObjectUtils.isNotNull(oldDictionary)) {
-            throw new BusinessException("存在相同的数据");
-        }
-
         LambdaQueryWrapper<Dictionary> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Dictionary::getDictType, dictionary.getDictType())
                 .ne(ObjectUtils.isNotEmpty(dictionary.getId()), Dictionary::getId, dictionary.getId());
@@ -125,8 +114,8 @@ public class DictionaryServiceImpl implements DictionaryService {
                 if (!item.getDictName().equals(dictionary.getDictName()) || !item.getDictType().equals(dictionary.getDictType())) {
                     throw new BusinessException("字典名称或字典类型与现存的字典数据不匹配");
                 }
-                if (item.getDictLabel().equals(dictionary.getDictLabel()) && item.getDictValue().equals(dictionary.getDictValue())) {
-                    throw new BusinessException("存在相同的数据");
+                if (item.getDictValue().equals(dictionary.getDictValue())) {
+                    throw new BusinessException("同一字典类型下的字典值不能重复");
                 }
             });
         }

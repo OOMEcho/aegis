@@ -4,6 +4,9 @@ import com.aegis.common.exception.BusinessException;
 import com.aegis.config.mp.MybatisPlusConfig;
 import com.aegis.config.mp.MPMetaObjectHandler;
 import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
+import com.aegis.modules.dict.domain.dto.DictionaryDTO;
+import com.aegis.modules.dict.mapper.DictionaryMapper;
+import com.aegis.modules.dict.service.impl.DictionaryServiceImpl;
 import com.aegis.modules.menu.mapper.MenuMapper;
 import com.aegis.modules.user.domain.entity.User;
 import com.aegis.modules.user.mapper.UserMapper;
@@ -43,6 +46,7 @@ class LifecycleDatabaseTests {
         config.addInterceptor(new MybatisPlusConfig().mybatisPlusInterceptor());
         config.addMapper(UserMapper.class);
         config.addMapper(MenuMapper.class);
+        config.addMapper(DictionaryMapper.class);
         session = new MybatisSqlSessionFactoryBuilder().build(config).openSession();
         Connection db = session.getConnection();
         // 去掉 H2 不支持的物理存储选项和普通索引，保留主键和全部唯一约束。
@@ -93,5 +97,21 @@ class LifecycleDatabaseTests {
         sql.execute(menu);
         assertThat(menus.deleteById(903L)).isOne();
         sql.execute(menu);
+    }
+
+    @Test
+    void disabledDictionaryValueStaysReserved() throws Exception {
+        String insert = "INSERT INTO t_dictionary(id,dict_name,dict_type,dict_label,dict_value,status) "
+                + "VALUES(906,'Demo','DEMO','Old','a','1')";
+        sql.execute(insert);
+        assertThatThrownBy(() -> sql.execute(insert.replace("906", "907").replace("Old", "New")))
+                .isInstanceOf(SQLException.class).extracting("SQLState").isEqualTo("23505");
+        DictionaryDTO dto = new DictionaryDTO();
+        dto.setId(906L);
+        dto.setDictType("DEMO");
+        dto.setDictValue("b");
+        DictionaryServiceImpl service = new DictionaryServiceImpl(session.getMapper(DictionaryMapper.class), null);
+        assertThatThrownBy(() -> service.update(dto)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("不可修改");
     }
 }
