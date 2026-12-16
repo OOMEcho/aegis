@@ -24,6 +24,12 @@ public final class RedisUtils {
 
     private final StringRedisTemplate redisTemplate;
 
+    /**
+     * 批量获取指定键对应的值
+     *
+     * @param keys 键列表
+     * @return 与键顺序一致的值列表，不存在的键对应null
+     */
     public List<String> multiGet(List<String> keys) {
         return redisTemplate.opsForValue().multiGet(keys);
     }

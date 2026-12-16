@@ -1,13 +1,6 @@
 package com.aegis.common.datascope;
 
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.apache.ibatis.session.SqlSession;
-import java.sql.Statement;
-import java.sql.Connection;
 import com.aegis.common.domain.vo.PageVO;
-import java.util.Collections;
-import java.util.Arrays;
-import java.util.HashSet;
 import com.aegis.common.exception.BusinessException;
 import com.aegis.config.mp.MybatisPlusConfig;
 import com.aegis.config.security.customize.TokenService;
@@ -25,12 +18,19 @@ import com.aegis.modules.user.service.impl.UserServiceImpl;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import org.apache.ibatis.mapping.Environment;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Set;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -83,7 +83,7 @@ class UserDataPermissionDatabaseTests {
                 when(permissions.getCurrentUserDataPermission()).thenReturn(scope);
                 UserConvert convert = mock(UserConvert.class);
                 when(convert.toUserVo(any(User.class))).thenAnswer(call -> {
-                    User user = call.<User>getArgument(0);
+                    User user = call.getArgument(0);
                     UserVO view = new UserVO();
                     view.setId(user.getId());
                     view.setUsername(user.getUsername());
@@ -99,7 +99,7 @@ class UserDataPermissionDatabaseTests {
                 PageVO<UserVO> page = service.pageList(filter);
                 assertThat(page.getRecords()).extracting(UserVO::getId).hasSize(1).allMatch(new HashSet<>(Arrays.asList(8L, 9L))::contains);
                 assertThat(page.getTotal()).isEqualTo(2L);
-                filter.setBeginTime(java.time.LocalDate.of(2026, 12, 16));
+                filter.setBeginTime(LocalDate.of(2026, 12, 16));
                 filter.setEndTime(filter.getBeginTime());
                 PageVO<UserVO> day = service.pageList(filter);
                 assertThat(day.getTotal()).isEqualTo(1L);

@@ -1,6 +1,5 @@
 package com.aegis.modules.role.service.impl;
 
-import java.util.Collections;
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.datascope.DataPermissionContext;
 import com.aegis.common.datascope.DataPermissionHandler;
@@ -33,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;

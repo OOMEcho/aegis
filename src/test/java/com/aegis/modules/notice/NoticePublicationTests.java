@@ -1,9 +1,5 @@
 package com.aegis.modules.notice;
 
-import org.mockito.MockedStatic;
-import java.sql.Statement;
-import java.sql.Connection;
-import java.util.Arrays;
 import com.aegis.modules.notice.domain.dto.NoticeDTO;
 import com.aegis.modules.notice.domain.entity.Notice;
 import com.aegis.modules.notice.mapper.NoticeMapper;
@@ -15,6 +11,7 @@ import com.aegis.utils.SecurityUtils;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -24,7 +21,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
-import java.util.List;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.Collections;
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,7 +45,7 @@ class NoticePublicationTests {
         Notice postponed = new Notice();
         postponed.setStatus("0");
         postponed.setTargetType(1);
-        postponed.setPublishTime(new java.util.Date(System.currentTimeMillis() + 60000));
+        postponed.setPublishTime(new Date(System.currentTimeMillis() + 60000));
         when(noticeMapper.selectOne(any())).thenReturn(postponed);
 
         service.doPublish(10L, null);
@@ -92,13 +92,13 @@ class NoticePublicationTests {
     @Test
     void publisherCanSendImmediately() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "publisher", null, Arrays.asList(new SimpleGrantedAuthority("system:notice:publish"))));
+                "publisher", null, Collections.singletonList(new SimpleGrantedAuthority("system:notice:publish"))));
         NoticeDTO dto = new NoticeDTO();
         Notice notice = new Notice();
         notice.setId(10L);
         notice.setTargetType(1);
         when(convert.toNotice(dto)).thenReturn(notice);
-        when(noticeUserMapper.selectAllUserIds()).thenReturn(Arrays.asList(8L));
+        when(noticeUserMapper.selectAllUserIds()).thenReturn(Collections.singletonList(8L));
 
         try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getUserId).thenReturn(7L);
@@ -122,17 +122,19 @@ class NoticePublicationTests {
             Notice pending = new Notice();
             pending.setId(10L);
             pending.setStatus("0");
-            pending.setPublishTime(new java.util.Date(0));
+            pending.setPublishTime(new Date(0));
             pending.setTargetType(1);
             when(noticeMapper.selectOne(any())).thenReturn(pending);
             when(noticeMapper.updateById(pending)).thenAnswer(call ->
                     jdbc.update("UPDATE notice_status SET status = ? WHERE id = ?", pending.getStatus(), 10L));
-            when(noticeUserMapper.selectAllUserIds()).thenReturn(Arrays.asList(8L));
+            when(noticeUserMapper.selectAllUserIds()).thenReturn(Collections.singletonList(8L));
             when(noticeUserMapper.insert(anyList())).thenThrow(new IllegalStateException("保存收件人失败"));
 
             ProxyFactory factory = new ProxyFactory(service);
-            factory.addAdvice(new TransactionInterceptor(
-                    new DataSourceTransactionManager(source), new AnnotationTransactionAttributeSource()));
+            TransactionInterceptor interceptor = new TransactionInterceptor();
+            interceptor.setTransactionManager(new DataSourceTransactionManager(source));
+            interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+            factory.addAdvice(interceptor);
             NoticeService transactionalService = (NoticeService) factory.getProxy();
 
             assertThatThrownBy(() -> transactionalService.doPublish(10L, null))

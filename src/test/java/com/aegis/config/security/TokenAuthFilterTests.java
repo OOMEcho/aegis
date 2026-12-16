@@ -1,21 +1,20 @@
 package com.aegis.config.security;
 
-import com.aegis.config.security.handler.MyFilterInvocationSecurityMetadataSource;
-import org.springframework.security.core.Authentication;
-import java.util.Arrays;
 import com.aegis.config.security.customize.TokenAuthFilter;
 import com.aegis.config.security.customize.TokenService;
+import com.aegis.config.security.handler.MyFilterInvocationSecurityMetadataSource;
 import com.aegis.modules.user.domain.entity.User;
 import com.aegis.modules.user.mapper.UserMapper;
-import javax.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.List;
+import java.util.Collections;
+import javax.servlet.FilterChain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -47,7 +46,7 @@ class TokenAuthFilterTests {
         MockHttpServletRequest request = requestWithSession();
         User user = new User();
         user.setStatus("0");
-        user.setPermCodeList(Arrays.asList("system:user:list"));
+        user.setPermCodeList(Collections.singletonList("system:user:list"));
         when(users.loadSessionUser("demo")).thenReturn(user);
 
         filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
@@ -76,7 +75,7 @@ class TokenAuthFilterTests {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/user/pageList");
         request.addHeader("Authorization", "Bearer access");
         when(tokens.getAuthentication("access")).thenReturn(new UsernamePasswordAuthenticationToken(
-                "demo", null, Arrays.asList(new SimpleGrantedAuthority("obsolete"))));
+                "demo", null, Collections.singletonList(new SimpleGrantedAuthority("obsolete"))));
         when(tokens.validateAccessToken("access", "demo")).thenReturn(true);
         return request;
     }

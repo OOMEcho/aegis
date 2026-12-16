@@ -19,9 +19,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -37,17 +34,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class MenuServiceImpl implements MenuService {
-
-    private static final Set<String> VIEW_PATHS = loadViewPaths();
-
-    private static Set<String> loadViewPaths() {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                MenuServiceImpl.class.getResourceAsStream("/menu-views.txt"), StandardCharsets.UTF_8))) {
-            return reader.lines().collect(Collectors.toSet());
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException("菜单页面清单加载失败", ex);
-        }
-    }
 
     private final MenuMapper menuMapper;
 
@@ -150,7 +136,7 @@ public class MenuServiceImpl implements MenuService {
             }
         }
 
-        // 自动处理路由地址
+        // 有子节点的目录不能改为页面菜单
         if ("M".equals(menu.getMenuType()) && menuMapper.selectCount(
                 new LambdaQueryWrapper<Menu>().eq(Menu::getParentId, menu.getId())) > 0) {
             throw new BusinessException("存在子菜单的目录不能变更为菜单");
@@ -208,6 +194,11 @@ public class MenuServiceImpl implements MenuService {
         return CommonConstants.SUCCESS_MESSAGE;
     }
 
+    /**
+     * 校验上级菜单是否为已启用的目录，根节点无需校验
+     *
+     * @param menu 待新增或修改的菜单
+     */
     private void checkParent(Menu menu) {
         if (menu.getParentId() == null || menu.getParentId() == 0L) {
             return;
@@ -219,12 +210,14 @@ public class MenuServiceImpl implements MenuService {
         }
     }
 
+    /**
+     * 校验菜单完整路径的格式、长度及唯一性
+     *
+     * @param menu 已拼接上级路径的菜单
+     */
     private void validatePath(Menu menu) {
         if (!menu.getPath().matches("(/[a-zA-Z0-9_-]+)+") || menu.getPath().length() > 128) {
             throw new BusinessException("菜单路径格式错误或超过128个字符");
-        }
-        if ("M".equals(menu.getMenuType()) && !VIEW_PATHS.contains(menu.getPath())) {
-            throw new BusinessException("找不到对应的前端页面：" + menu.getPath());
         }
         if (menuMapper.selectCount(new LambdaQueryWrapper<Menu>().eq(Menu::getPath, menu.getPath())
                 .ne(menu.getId() != null, Menu::getId, menu.getId())) > 0) {
@@ -232,6 +225,11 @@ public class MenuServiceImpl implements MenuService {
         }
     }
 
+    /**
+     * 检查同一上级菜单下是否存在重名菜单
+     *
+     * @param menu 待新增或修改的菜单
+     */
     private void checkSameMenu(Menu menu) {
         LambdaQueryWrapper<Menu> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Menu::getMenuName, menu.getMenuName())

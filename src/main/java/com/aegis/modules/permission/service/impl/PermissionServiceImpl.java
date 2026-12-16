@@ -12,7 +12,6 @@ import com.aegis.modules.permission.service.PermissionService;
 import com.aegis.utils.PageUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -74,7 +73,7 @@ public class PermissionServiceImpl implements PermissionService {
         Permission permission = permissionConvert.toPermission(dto);
 
         // 检查权限编码是否已存在
-        checkPermCodeExists(permission.getPermCode(), null);
+        checkPermCodeExists(permission.getPermCode());
 
         permission.setCreateBy(SecurityUtils.getUserId());
         permissionMapper.insert(permission);
@@ -104,10 +103,9 @@ public class PermissionServiceImpl implements PermissionService {
         return CommonConstants.SUCCESS_MESSAGE;
     }
 
-    private void checkPermCodeExists(String permCode, Long excludeId) {
+    private void checkPermCodeExists(String permCode) {
         LambdaQueryWrapper<Permission> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Permission::getPermCode, permCode)
-                .ne(ObjectUtils.isNotNull(excludeId), Permission::getId, excludeId);
+        queryWrapper.eq(Permission::getPermCode, permCode);
 
         if (permissionMapper.selectCount(queryWrapper) > 0) {
             throw new BusinessException("权限编码已存在");

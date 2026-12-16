@@ -19,13 +19,18 @@ import javax.validation.constraints.Size;
 @ApiModel("用户修改信息DTO")
 public class UserUpdateDTO {
 
-    public interface Profile {}
+    /**
+     * 个人资料修改校验分组，与修改密码的校验规则分开
+     */
+    public interface Profile {
+    }
 
     @ApiModelProperty("呢称")
     @NotBlank(groups = Profile.class, message = "昵称不能为空")
     @Size(groups = Profile.class, max = 32, message = "字段长度不能超过32个字符")
     private String nickname;
 
+    @ApiModelProperty("版本号")
     @NotNull(groups = Profile.class, message = "请刷新后再编辑")
     private Integer version;
 

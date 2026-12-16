@@ -14,7 +14,14 @@ import java.util.Collections;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+/**
+ * 白名单和资源匹配优先级测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class ResourcePriorityTests {
+
     private final MyFilterInvocationSecurityMetadataSource source =
             spy(new MyFilterInvocationSecurityMetadataSource(null, null, null));
 

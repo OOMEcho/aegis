@@ -8,11 +8,11 @@ import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.util.List;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Null;
 import javax.validation.constraints.Size;
-import java.util.List;
 
 /**
  * 角色DTO
@@ -30,6 +30,7 @@ public class RoleDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @ApiModelProperty("版本号")
     @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
     private Integer version;
 

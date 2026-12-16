@@ -9,7 +9,14 @@ import java.time.LocalDate;
 
 import static org.mockito.Mockito.*;
 
+/**
+ * 日志保留期限及分批清理测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class LogRetentionTests {
+
     private final SysLoginLogMapper login = mock(SysLoginLogMapper.class);
     private final SysOperateLogMapper operation = mock(SysOperateLogMapper.class);
 

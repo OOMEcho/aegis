@@ -9,12 +9,12 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
+import java.util.Date;
+import java.util.List;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Null;
 import javax.validation.constraints.Size;
-import java.util.Date;
-import java.util.List;
 
 /**
  * 通知DTO
@@ -32,6 +32,7 @@ public class NoticeDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @ApiModelProperty("版本号")
     @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
     private Integer version;
 

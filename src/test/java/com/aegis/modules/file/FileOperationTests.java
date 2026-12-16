@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.Collections;
@@ -35,7 +36,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
+/**
+ * 文件上传事务及删除重试测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class FileOperationTests {
+
     private final FileStorageServiceFactory factory = mock(FileStorageServiceFactory.class);
     private final FileStorageService storage = mock(FileStorageService.class);
     private final FileMetadataMapper mapper = mock(FileMetadataMapper.class);
@@ -50,10 +58,13 @@ class FileOperationTests {
         source.setURL("jdbc:h2:mem:platform_upload");
         DataSourceTransactionManager manager = new DataSourceTransactionManager(source);
         ProxyFactory proxy = new ProxyFactory(new FileServiceImpl(factory, null, manager, mapper, properties));
-        proxy.addAdvice(new TransactionInterceptor(manager, new AnnotationTransactionAttributeSource()));
+        TransactionInterceptor interceptor = new TransactionInterceptor();
+        interceptor.setTransactionManager(manager);
+        interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        proxy.addAdvice(interceptor);
         FileService uploads = (FileService) proxy.getProxy();
         when(mapper.insert(any(FileMetadata.class))).thenAnswer(call -> {
-            assertThat(new java.io.File(call.<FileMetadata>getArgument(0).getFilePath())).isFile();
+            assertThat(new File(call.<FileMetadata>getArgument(0).getFilePath())).isFile();
             throw new BusinessException("模拟元数据写入失败");
         });
         try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
@@ -63,7 +74,7 @@ class FileOperationTests {
         }
         ArgumentCaptor<FileMetadata> inserted = ArgumentCaptor.forClass(FileMetadata.class);
         verify(mapper).insert(inserted.capture());
-        assertThat(new java.io.File(inserted.getValue().getFilePath())).doesNotExist();
+        assertThat(new File(inserted.getValue().getFilePath())).doesNotExist();
     }
 
     @Test

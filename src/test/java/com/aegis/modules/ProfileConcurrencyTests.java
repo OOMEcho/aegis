@@ -17,7 +17,14 @@ import org.springframework.mock.web.MockMultipartFile;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
+/**
+ * 个人资料并发更新测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class ProfileConcurrencyTests {
+
     private final UserMapper users = mock(UserMapper.class);
     private final FileService files = mock(FileService.class);
     private final TokenService tokens = mock(TokenService.class);

@@ -13,13 +13,24 @@ import java.util.List;
  *
  * @author xuesong.lei
  * @since 2025-08-30
- * @Entity: com.aegis.modules.user.domain.entity.UserRole
+ * @see UserRole
  */
 public interface UserRoleMapper extends BaseMapper<UserRole> {
 
+    /**
+     * 批量查询用户绑定的启用角色
+     *
+     * @param ids 用户ID集合
+     * @return 包含用户ID及角色列表的用户信息集合
+     */
     List<UserVO> selectRolesByUsers(@Param("ids") List<Long> ids);
 
-    /** 编辑回显保留停用角色，认证和权限计算仍只读取启用角色。 */
+    /**
+     * 查询用户已绑定的角色，编辑回显时保留停用角色
+     *
+     * @param userId 用户ID
+     * @return 未删除的角色列表
+     */
     List<Role> selectBoundRoles(Long userId);
 
     /**
@@ -30,7 +41,3 @@ public interface UserRoleMapper extends BaseMapper<UserRole> {
      */
     List<Role> selectRoleByUserId(Long userId);
 }
-
-
-
-

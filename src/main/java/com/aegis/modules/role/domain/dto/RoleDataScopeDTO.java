@@ -6,9 +6,9 @@ import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 
+import java.util.List;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
-import java.util.List;
 
 /**
  * 角色数据权限DTO
@@ -24,6 +24,7 @@ public class RoleDataScopeDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @ApiModelProperty("版本号")
     @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
     private Integer version;
 

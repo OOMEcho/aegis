@@ -30,7 +30,14 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 日志分批导出及排序测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class LogExportTests {
+
     private SqlSession session;
     private Statement sql;
 

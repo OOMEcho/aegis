@@ -11,6 +11,7 @@ import com.aegis.common.file.StoragePlatform;
 import com.aegis.common.file.service.FileStorageService;
 import com.aegis.common.result.ResultCodeEnum;
 import com.aegis.config.security.LoginSecurityProperties;
+import com.aegis.config.security.customize.TokenService;
 import com.aegis.modules.common.domain.dto.UserRegisterDTO;
 import com.aegis.modules.common.domain.dto.UserUpdateDTO;
 import com.aegis.modules.common.service.EmailService;
@@ -33,14 +34,9 @@ import com.aegis.modules.user.service.UserConvert;
 import com.aegis.utils.CaptchaUtils;
 import com.aegis.utils.RsaUtils;
 import com.aegis.utils.SecurityUtils;
-import com.aegis.config.security.customize.TokenService;
 import com.aegis.utils.TreeUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
-import javax.servlet.ServletOutputStream;
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +44,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.util.*;
+import javax.servlet.ServletOutputStream;
+import javax.servlet.http.Cookie;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 /**
  * 个人业务实现层

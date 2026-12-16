@@ -3,15 +3,30 @@ package com.aegis.modules;
 import com.aegis.common.validator.ValidGroup;
 import com.aegis.modules.common.domain.dto.UserUpdateDTO;
 import com.aegis.modules.user.domain.dto.UserDTO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import javax.validation.Validation;
 import javax.validation.Validator;
+import javax.validation.ValidatorFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 用户信息及密码校验分组测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class AccountValidationTests {
-    private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+    private final ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
+    private final Validator validator = factory.getValidator();
+
+    @AfterEach
+    void closeFactory() {
+        factory.close();
+    }
 
     @Test
     void adminFormRequiresDepartmentEmailAndEditVersion() {

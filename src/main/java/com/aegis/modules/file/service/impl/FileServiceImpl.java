@@ -89,6 +89,17 @@ public class FileServiceImpl implements FileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FileMetadata uploadFile(MultipartFile file, String directory) {
+        return uploadToDefaultStorage(file, directory);
+    }
+
+    /**
+     * 使用默认存储平台上传文件，由单文件入口或批量上传的独立事务负责回滚
+     *
+     * @param file 上传文件
+     * @param directory 存储目录
+     * @return 文件元数据
+     */
+    private FileMetadata uploadToDefaultStorage(MultipartFile file, String directory) {
         FileStorageService storageService = fileStorageServiceFactory.getFileStorageService();
         FileMetadata result = storageService.upload(file, directory);
         populateAccessUrl(result);
@@ -103,7 +114,7 @@ public class FileServiceImpl implements FileService {
         List<BatchUploadResult> results = new ArrayList<>();
         for (MultipartFile file : files) {
             try {
-                FileMetadata metadata = transaction.execute(status -> uploadFile(file, directory));
+                FileMetadata metadata = transaction.execute(status -> uploadToDefaultStorage(file, directory));
                 results.add(new BatchUploadResult(file.getOriginalFilename(), metadata, null));
             } catch (RuntimeException ex) {
                 log.warn("批量上传中单个文件失败", ex);

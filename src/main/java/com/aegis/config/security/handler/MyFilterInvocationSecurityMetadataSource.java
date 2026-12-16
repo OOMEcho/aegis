@@ -2,6 +2,7 @@ package com.aegis.config.security.handler;
 
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.constant.RedisConstants;
+import com.aegis.common.event.DataChangeListener;
 import com.aegis.modules.resource.domain.entity.Resource;
 import com.aegis.modules.resource.mapper.ResourceMapper;
 import com.aegis.modules.whitelist.domain.entity.Whitelist;
@@ -54,7 +55,7 @@ public class MyFilterInvocationSecurityMetadataSource implements FilterInvocatio
 
     /**
      * 加载所有的资源存入Redis中（使用分布式锁避免并发重复查询）
-     * 在新增、修改、删除资源时,发布事件监听器{@link DataChangeListener},重新加载
+     * 资源变更事务提交后由 {@link DataChangeListener} 清除缓存，下次请求时重新加载
      */
     public List<Resource> loadDataSourceAllResource() {
         // 第一次检查（无锁）
@@ -99,7 +100,7 @@ public class MyFilterInvocationSecurityMetadataSource implements FilterInvocatio
 
     /**
      * 加载所有的白名单存入Redis中（使用分布式锁避免并发重复查询）
-     * 在新增、修改、删除白名单时,发布事件监听器{@link DataChangeListener},重新加载
+     * 白名单变更事务提交后由 {@link DataChangeListener} 清除缓存，下次请求时重新加载
      */
     public List<Whitelist> loadDataSourceAllWhitelist() {
         // 第一次检查（无锁）
@@ -194,7 +195,11 @@ public class MyFilterInvocationSecurityMetadataSource implements FilterInvocatio
     }
 
     /**
-     * 检查URL是否在白名单中
+     * 判断当前请求是否命中白名单
+     *
+     * @param requestURI 请求路径
+     * @param method 请求方式
+     * @return 是否命中白名单
      */
     public boolean isWhitelisted(String requestURI, String method) {
         List<Whitelist> whitelists = loadDataSourceAllWhitelist();

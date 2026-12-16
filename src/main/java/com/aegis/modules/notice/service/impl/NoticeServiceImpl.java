@@ -1,6 +1,5 @@
 package com.aegis.modules.notice.service.impl;
 
-import org.springframework.security.core.Authentication;
 import com.aegis.common.constant.CommonConstants;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.common.exception.BusinessException;
@@ -17,10 +16,10 @@ import com.aegis.utils.PageUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,8 +39,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NoticeServiceImpl implements NoticeService {
 
+    /**
+     * 通知发布状态
+     */
     private enum NoticeStatus {
-        DRAFT("0"), PUBLISHED("1"), REVOKED("2");
+
+        /** 未发布 */
+        DRAFT("0"),
+
+        /** 已发布 */
+        PUBLISHED("1"),
+
+        /** 已撤销 */
+        REVOKED("2");
 
         private final String code;
 

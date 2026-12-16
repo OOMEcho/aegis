@@ -11,20 +11,27 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
+/**
+ * 菜单路由路径校验测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class MenuValidationTests {
+
     @Test
-    void missingVuePageDoesNotCreateMenu() {
+    void invalidPathDoesNotCreateMenu() {
         MenuMapper mapper = mock(MenuMapper.class);
         MenuConvert convert = mock(MenuConvert.class);
         MenuDTO dto = new MenuDTO();
         Menu menu = new Menu();
         menu.setMenuType("M");
-        menu.setPath("/missing-page");
+        menu.setPath("/system//user");
         menu.setParentId(0L);
         when(convert.toMenu(dto)).thenReturn(menu);
         MenuServiceImpl service = new MenuServiceImpl(mapper, null, convert);
         assertThatThrownBy(() -> service.add(dto)).isInstanceOf(BusinessException.class)
-                .hasMessageContaining("前端页面");
+                .hasMessageContaining("菜单路径格式错误");
         verify(mapper, never()).insert(menu);
     }
 }

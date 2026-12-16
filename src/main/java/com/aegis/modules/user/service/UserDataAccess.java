@@ -134,7 +134,7 @@ public class UserDataAccess {
         // 从数据库读取当前有效权限，避免使用登录时缓存的角色操作权限
         List<String> permissions = permissionMapper.selectPermCodesByUserId(scope.getUserId());
         if ((!added.isEmpty() && !permissions.contains(GRANT_ROLES))
-                || (!removed.isEmpty() && !canRevoke(permissions))) {
+                || (!removed.isEmpty() && lacksRevokePermission(permissions))) {
             throw new BusinessException(ResultCodeEnum.LACK_OF_AUTHORITY);
         }
         if (!added.isEmpty()) {
@@ -170,13 +170,25 @@ public class UserDataAccess {
         }
     }
 
-    private boolean canRevoke(List<String> permissions) {
-        return permissions.contains(REVOKE_ROLES) || permissions.contains(REVOKE_ROLE);
+    /**
+     * 判断当前用户是否缺少角色撤销权限
+     *
+     * @param permissions 权限编码列表
+     * @return 是否同时缺少单个和批量撤销权限
+     */
+    private boolean lacksRevokePermission(List<String> permissions) {
+        return !permissions.contains(REVOKE_ROLES) && !permissions.contains(REVOKE_ROLE);
     }
 
-    /** 只返回已绑定角色中的可撤销项，不依赖授予或角色列表权限。 */
+    /**
+     * 查询已绑定角色中当前用户可撤销的角色，不依赖角色授予权限
+     *
+     * @param scope 当前用户的数据权限上下文
+     * @param bound 已绑定的角色列表
+     * @return 可撤销的角色ID列表
+     */
     public List<Long> revocableRoleIds(DataPermissionContext scope, List<Role> bound) {
-        if (bound.isEmpty() || !canRevoke(permissionMapper.selectPermCodesByUserId(scope.getUserId()))) {
+        if (bound.isEmpty() || lacksRevokePermission(permissionMapper.selectPermCodesByUserId(scope.getUserId()))) {
             return Collections.emptyList();
         }
         if (CommonConstants.SUPER_ADMIN_ID.equals(scope.getUserId())) {
@@ -186,12 +198,24 @@ public class UserDataAccess {
         return bound.stream().map(Role::getId).filter(allowed::contains).collect(Collectors.toList());
     }
 
+    /**
+     * 查询普通用户可管理的启用角色，排除超级管理员角色
+     *
+     * @param scope 当前用户的数据权限上下文
+     * @return 可管理的角色列表
+     */
     private List<Role> manageableRoles(DataPermissionContext scope) {
         return roleMapper.getEnabledUserRoles(scope.getUserId()).stream()
                 .filter(role -> !CommonConstants.ADMIN_ROLE.equals(role.getRoleCode()))
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 按当前用户的授予权限和可管理角色限制候选范围
+     *
+     * @param query 角色查询条件
+     * @param scope 当前用户的数据权限上下文
+     */
     public void restrictAssignableRoles(LambdaQueryWrapper<Role> query, DataPermissionContext scope) {
         query.eq(Role::getStatus, CommonConstants.NORMAL_STATUS);
         if (!permissionMapper.selectPermCodesByUserId(scope.getUserId()).contains(GRANT_ROLES)) {

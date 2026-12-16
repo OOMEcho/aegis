@@ -77,6 +77,12 @@ public class TokenAuthFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * 校验访问令牌并加载用户当前的接口权限
+     *
+     * @param token 访问令牌
+     * @return 认证失败时的错误码，认证成功时返回null
+     */
     private ResultCodeEnum authenticate(String token) {
         // 单次 Redis 查询获取 session
         Authentication authentication = tokenService.getAuthentication(token);

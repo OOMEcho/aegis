@@ -45,7 +45,7 @@ public abstract class AbstractFileStorageService implements FileStorageService {
         validateFileSize(file);
         validateFileExtension(file);
         validateFileContent(file, fileBytes);
-        validateFileSecurity(file, fileBytes);
+        validateFileSecurity(fileBytes);
     }
 
     /**
@@ -129,7 +129,7 @@ public abstract class AbstractFileStorageService implements FileStorageService {
     /**
      * 安全性校验
      */
-    private void validateFileSecurity(MultipartFile file, byte[] fileBytes) {
+    private void validateFileSecurity(byte[] fileBytes) {
         // 检查是否包含脚本内容
         String content = new String(Arrays.copyOf(fileBytes, Math.min(fileBytes.length, 1024)));
 

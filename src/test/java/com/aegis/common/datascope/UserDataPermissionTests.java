@@ -1,11 +1,5 @@
 package com.aegis.common.datascope;
 
-import org.mockito.MockedStatic;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import java.util.Collections;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.HashMap;
 import com.aegis.common.exception.BusinessException;
 import com.aegis.config.security.customize.TokenService;
 import com.aegis.modules.dept.mapper.DeptMapper;
@@ -22,6 +16,7 @@ import com.aegis.modules.user.service.UserDataAccess;
 import com.aegis.modules.user.service.impl.UserServiceImpl;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -33,11 +28,15 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -140,7 +139,7 @@ class UserDataPermissionTests {
         when(scopeHandler.getCurrentUserDataPermission()).thenReturn(departmentScope());
         UserServiceImpl service = service(scopeHandler);
         when(userMapper.selectOne(any())).thenAnswer(call -> {
-            LambdaQueryWrapper<User> query = call.<com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<User>>getArgument(0);
+            LambdaQueryWrapper<User> query = call.getArgument(0);
             assertThat(query.getSqlSegment()).contains("dept_id IN", "AND id =");
             return null;
         });
@@ -187,8 +186,8 @@ class UserDataPermissionTests {
         assertThatThrownBy(() -> access.checkRoleChanges(scope, Collections.singleton(3L), Collections.emptySet()))
                 .isInstanceOf(BusinessException.class);
 
-        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Arrays.asList("system:role:selectAll"));
-        when(roleMapper.getEnabledUserRoles(7L)).thenReturn(Arrays.asList(role(3L, "3")));
+        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Collections.singletonList("system:role:selectAll"));
+        when(roleMapper.getEnabledUserRoles(7L)).thenReturn(Collections.singletonList(role(3L, "3")));
         access.checkRoleChanges(scope, Collections.singleton(3L), Collections.emptySet());
         assertThatThrownBy(() -> access.checkRoleChanges(scope, Collections.singleton(4L), Collections.emptySet()))
                 .isInstanceOf(BusinessException.class);
@@ -196,8 +195,8 @@ class UserDataPermissionTests {
 
     @Test
     void sensitiveOperationRejectsTargetWithAdditionalPermissions() {
-        when(permissionMapper.selectPermCodesByUserId(8L)).thenReturn(Arrays.asList("system:role:update"));
-        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Arrays.asList("system:user:resetPwd"));
+        when(permissionMapper.selectPermCodesByUserId(8L)).thenReturn(Collections.singletonList("system:role:update"));
+        when(permissionMapper.selectPermCodesByUserId(7L)).thenReturn(Collections.singletonList("system:user:resetPwd"));
         assertThatThrownBy(() -> access.checkSensitiveTarget(activeUser(8L, 10L), departmentScope()))
                 .isInstanceOf(BusinessException.class);
     }

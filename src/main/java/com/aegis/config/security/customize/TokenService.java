@@ -3,6 +3,7 @@ package com.aegis.config.security.customize;
 import com.aegis.common.constant.RedisConstants;
 import com.aegis.utils.RedisUtils;
 import lombok.Data;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -55,6 +56,10 @@ public class TokenService {
     @Value("${token.access-expiration:900}")
     private long accessExpiration;
 
+    /**
+     * refresh token 过期时间（秒）
+     */
+    @Getter
     @Value("${token.refresh-expiration:604800}")
     private long refreshExpiration;
 
@@ -192,14 +197,10 @@ public class TokenService {
     }
 
     /**
-     * 获取 refresh token 过期时间（秒）
-     */
-    public long getRefreshExpiration() {
-        return refreshExpiration;
-    }
-
-    /**
-     * 批量检查当前页用户的在线状态
+     * 批量查询当前页的在线用户
+     *
+     * @param usernames 用户名列表
+     * @return 在线用户名集合
      */
     public Set<String> onlineUsers(List<String> usernames) {
         List<String> keys = usernames.stream().map(name -> RedisConstants.USER_SESSION + name)

@@ -1,9 +1,8 @@
 package com.aegis.modules;
 
 import com.aegis.common.exception.BusinessException;
-import com.aegis.config.mp.MybatisPlusConfig;
 import com.aegis.config.mp.MPMetaObjectHandler;
-import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
+import com.aegis.config.mp.MybatisPlusConfig;
 import com.aegis.modules.dept.mapper.DeptMapper;
 import com.aegis.modules.dept.service.impl.DeptServiceImpl;
 import com.aegis.modules.dict.domain.dto.DictionaryDTO;
@@ -24,6 +23,7 @@ import com.aegis.modules.whitelist.mapper.WhitelistMapper;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
+import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
@@ -46,7 +46,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.mockStatic;
 
+/**
+ * 数据删除、关联清理及唯一约束测试
+ *
+ * @author xuesong.lei
+ * @since 2026-12-16
+ */
 class LifecycleDatabaseTests {
+
     private SqlSession session;
     private Statement sql;
 

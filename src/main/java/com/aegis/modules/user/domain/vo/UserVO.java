@@ -26,6 +26,7 @@ public class UserVO {
     @ApiModelProperty("主键ID")
     private Long id;
 
+    @ApiModelProperty("版本号")
     private Integer version;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
