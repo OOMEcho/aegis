@@ -7,6 +7,7 @@ import com.aegis.modules.permission.mapper.PermissionMapper;
 import com.aegis.modules.role.domain.dto.UserAndRoleQueryDTO;
 import com.aegis.modules.role.domain.entity.Role;
 import com.aegis.modules.role.mapper.RoleMapper;
+import com.aegis.modules.role.service.impl.RoleServiceImpl;
 import com.aegis.modules.user.domain.dto.UserDTO;
 import com.aegis.modules.user.domain.entity.User;
 import com.aegis.modules.user.mapper.UserMapper;
@@ -150,13 +151,30 @@ class UserDataPermissionTests {
     }
 
     @Test
+    void roleStatusChecksVersionAndNeverTogglesAnAlreadyDisabledRole() {
+        RoleServiceImpl service = new RoleServiceImpl(roleMapper, null, null, null, null, null, handler, access);
+        Role role = role(3L, "3");
+        role.setStatus("1");
+        role.setVersion(2);
+        when(roleMapper.selectById(3L)).thenReturn(role);
+        assertThatThrownBy(() -> service.updateStatus(3L, "1", 1))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("刷新");
+        service.updateStatus(3L, "1", 2);
+        verify(roleMapper, never()).updateById(any(Role.class));
+        when(roleMapper.updateById(role)).thenReturn(1);
+        service.updateStatus(3L, "0", 2);
+        assertThat(role.getStatus()).isEqualTo("0");
+        verify(roleMapper).updateById(role);
+    }
+
+    @Test
     void staleStatusChangeIsNotReportedAsSuccessful() {
         DataPermissionHandler scopeHandler = mock(DataPermissionHandler.class);
         when(scopeHandler.getCurrentUserDataPermission()).thenReturn(departmentScope());
         User user = activeUser(8L, 10L);
         when(userMapper.selectOne(any())).thenReturn(user);
         when(userMapper.updateById(user)).thenReturn(0);
-        assertThatThrownBy(() -> service(scopeHandler).updateStatus(8L))
+        assertThatThrownBy(() -> service(scopeHandler).updateStatus(8L, "1", 1))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("刷新");
     }
 
@@ -169,7 +187,7 @@ class UserDataPermissionTests {
         when(userMapper.updateById(user)).thenReturn(1);
         UserServiceImpl service = service(scopeHandler);
 
-        service.updateStatus(8L);
+        service.updateStatus(8L, "1", 1);
         assertThat(user.getStatus()).isEqualTo("1");
         verify(userMapper).updateById(user);
 
@@ -275,6 +293,7 @@ class UserDataPermissionTests {
         user.setId(id);
         user.setDeptId(deptId);
         user.setStatus("0");
+        user.setVersion(1);
         return user;
     }
 

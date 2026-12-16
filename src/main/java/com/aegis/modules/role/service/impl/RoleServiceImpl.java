@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,7 +81,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String updateStatus(Long id) {
+    public String updateStatus(Long id, String status, Integer version) {
         Role role = roleMapper.selectById(id);
         if (role == null) {
             throw new BusinessException("角色不存在或已删除");
@@ -88,12 +89,13 @@ public class RoleServiceImpl implements RoleService {
         // 不能操作超级管理员角色
         checkIsAdminRole(role.getRoleCode());
 
-        if (CommonConstants.NORMAL_STATUS.equals(role.getStatus())) {
-            role.setStatus(CommonConstants.DISABLE_STATUS);
-        } else {
-            role.setStatus(CommonConstants.NORMAL_STATUS);
+        if (!Objects.equals(version, role.getVersion())) {
+            throw new BusinessException("数据已更新，请刷新后重试");
         }
-
+        if (status.equals(role.getStatus())) {
+            return CommonConstants.SUCCESS_MESSAGE;
+        }
+        role.setStatus(status);
         if (roleMapper.updateById(role) != 1) {
             throw new BusinessException("数据已更新或删除，请刷新后重试");
         }

@@ -1,5 +1,6 @@
 package com.aegis.modules;
 
+import com.aegis.common.domain.dto.StatusDTO;
 import com.aegis.common.validator.ValidGroup;
 import com.aegis.modules.common.domain.dto.UserUpdateDTO;
 import com.aegis.modules.user.domain.dto.UserDTO;
@@ -26,6 +27,20 @@ class AccountValidationTests {
     @AfterEach
     void closeFactory() {
         factory.close();
+    }
+
+    @Test
+    void statusChangeRequiresTargetAndVersion() {
+        StatusDTO dto = new StatusDTO();
+        assertThat(validator.validate(dto)).extracting(v -> v.getPropertyPath().toString())
+                .containsExactlyInAnyOrder("status", "version");
+        dto.setVersion(1);
+        dto.setStatus("2");
+        assertThat(validator.validate(dto)).isNotEmpty();
+        dto.setStatus("0");
+        assertThat(validator.validate(dto)).isEmpty();
+        dto.setStatus("1");
+        assertThat(validator.validate(dto)).isEmpty();
     }
 
     @Test

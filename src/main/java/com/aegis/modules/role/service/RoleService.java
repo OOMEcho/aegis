@@ -28,9 +28,11 @@ public interface RoleService {
      * 修改角色状态
      *
      * @param id 主键
+     * @param status 目标状态
+     * @param version 版本号
      * @return 结果
      */
-    String updateStatus(Long id);
+    String updateStatus(Long id, String status, Integer version);
 
     /**
      * 删除

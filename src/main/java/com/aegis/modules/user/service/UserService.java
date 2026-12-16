@@ -32,9 +32,11 @@ public interface UserService {
      * 修改用户状态
      *
      * @param id 用户ID
+     * @param status 目标状态
+     * @param version 版本号
      * @return 响应消息
      */
-    String updateStatus(Long id);
+    String updateStatus(Long id, String status, Integer version);
 
     /**
      * 删除用户

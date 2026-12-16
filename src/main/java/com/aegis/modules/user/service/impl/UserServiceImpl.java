@@ -103,12 +103,17 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String updateStatus(Long id) {
+    public String updateStatus(Long id, String status, Integer version) {
         DataPermissionContext scope = dataPermissionHandler.getCurrentUserDataPermission();
         User user = userDataAccess.getForUpdate(id, scope);
         userDataAccess.checkSensitiveTarget(user, scope);
-        user.setStatus(CommonConstants.NORMAL_STATUS.equals(user.getStatus())
-                ? CommonConstants.DISABLE_STATUS : CommonConstants.NORMAL_STATUS);
+        if (!Objects.equals(version, user.getVersion())) {
+            throw new BusinessException("数据已更新，请刷新后重试");
+        }
+        if (status.equals(user.getStatus())) {
+            return CommonConstants.SUCCESS_MESSAGE;
+        }
+        user.setStatus(status);
         if (userMapper.updateById(user) != 1) {
             throw new BusinessException("数据已更新或删除，请刷新后重试");
         }
