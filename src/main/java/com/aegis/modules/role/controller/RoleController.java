@@ -1,5 +1,6 @@
 package com.aegis.modules.role.controller;
 
+import com.aegis.common.domain.dto.StatusDTO;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.common.duplicate.PreventDuplicateSubmit;
 import com.aegis.common.log.BusinessType;
@@ -42,8 +43,8 @@ public class RoleController {
     @PutMapping("/updateStatus/{id}")
     @PreventDuplicateSubmit
     @OperationLog(moduleTitle = "修改角色状态", businessType = BusinessType.UPDATE)
-    public String updateStatus(@PathVariable("id") Long id) {
-        return roleService.updateStatus(id);
+    public String updateStatus(@PathVariable Long id, @Validated @RequestBody StatusDTO dto) {
+        return roleService.updateStatus(id, dto.getStatus(), dto.getVersion());
     }
 
     @Operation(summary = "删除角色")

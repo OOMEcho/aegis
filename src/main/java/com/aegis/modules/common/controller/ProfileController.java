@@ -13,13 +13,12 @@ import com.aegis.modules.user.domain.vo.UserVO;
 import com.aegis.utils.RsaUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * 个人接口
@@ -88,7 +87,7 @@ public class ProfileController {
     @PutMapping("/updateProfile")
     @PreventDuplicateSubmit
     @OperationLog(moduleTitle = "修改个人信息", businessType = BusinessType.UPDATE)
-    public String updateProfile(@RequestBody UserUpdateDTO dto) {
+    public String updateProfile(@Validated(UserUpdateDTO.Profile.class) @RequestBody UserUpdateDTO dto) {
         return profileService.updateProfile(dto);
     }
 

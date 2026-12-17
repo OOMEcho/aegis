@@ -31,6 +31,10 @@ public class NoticeDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @Schema(description = "版本号")
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @Schema(description = "通知标题")
     @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "通知标题不能为空")
     private String noticeTitle;

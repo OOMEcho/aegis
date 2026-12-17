@@ -46,7 +46,7 @@
 
     <update id="updateBatchAncestors">
         UPDATE t_dept
-        SET ancestors =
+        SET version = version + 1, ancestors =
         <foreach collection="children" item="item" separator=" " open="CASE id" close="END">
             WHEN #{item.id} THEN #{item.ancestors}
         </foreach>

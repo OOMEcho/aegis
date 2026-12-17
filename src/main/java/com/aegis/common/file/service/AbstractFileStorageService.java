@@ -10,6 +10,9 @@ import com.aegis.common.file.config.FileUploadProperties;
 import com.aegis.modules.file.domain.entity.FileMetadata;
 import com.aegis.modules.file.mapper.FileMetadataMapper;
 import com.aegis.utils.SecurityUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
@@ -22,6 +25,7 @@ import java.util.Objects;
  * @author xuesong.lei
  * @since 2025-08-28
  */
+@Slf4j
 public abstract class AbstractFileStorageService implements FileStorageService {
 
     protected final FileUploadProperties properties;
@@ -41,7 +45,7 @@ public abstract class AbstractFileStorageService implements FileStorageService {
         validateFileSize(file);
         validateFileExtension(file);
         validateFileContent(file, fileBytes);
-        validateFileSecurity(file, fileBytes);
+        validateFileSecurity(fileBytes);
     }
 
     /**
@@ -125,7 +129,7 @@ public abstract class AbstractFileStorageService implements FileStorageService {
     /**
      * 安全性校验
      */
-    private void validateFileSecurity(MultipartFile file, byte[] fileBytes) {
+    private void validateFileSecurity(byte[] fileBytes) {
         // 检查是否包含脚本内容
         String content = new String(Arrays.copyOf(fileBytes, Math.min(fileBytes.length, 1024)));
 
@@ -140,6 +144,21 @@ public abstract class AbstractFileStorageService implements FileStorageService {
      * 构建文件上传结果并入库
      */
     protected FileMetadata buildFileUploadResult(MultipartFile file, String fileName, String objectName, byte[] bytes, String platform) {
+        // 对象已写入，后续元数据写入或外层事务回滚时补偿删除。
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        try {
+                            delete(objectName);
+                        } catch (RuntimeException ex) {
+                            log.error("上传回滚清理失败，平台={}，文件={}", platform, objectName, ex);
+                        }
+                    }
+                }
+            });
+        }
         FileMetadata build = new FileMetadata()
                 .setCreateBy(SecurityUtils.getUserId())
                 .setFileName(fileName)

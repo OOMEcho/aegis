@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -69,27 +70,33 @@ public class RoleServiceImpl implements RoleService {
         queryWrapper.like(StringUtils.isNotBlank(dto.getRoleName()), Role::getRoleName, dto.getRoleName())
                 .like(StringUtils.isNotBlank(dto.getRoleCode()), Role::getRoleCode, dto.getRoleCode())
                 .eq(StringUtils.isNotBlank(dto.getStatus()), Role::getStatus, dto.getStatus())
-                .orderBy(true, true, Role::getOrderNum);
+                .orderByAsc(Role::getOrderNum, Role::getId);
+        if (dto.isAssignableOnly()) {
+            userDataAccess.restrictAssignableRoles(queryWrapper, dataPermissionHandler.getCurrentUserDataPermission());
+        }
 
         return PageUtils.of(dto).pagingAndConvert(roleMapper, queryWrapper, roleConvert::toRoleVo);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String updateStatus(Long id) {
+    public String updateStatus(Long id, String status, Integer version) {
         Role role = roleMapper.selectById(id);
-        if (ObjectUtils.isNotNull(role)) {
-            // 不能操作超级管理员角色
-            checkIsAdminRole(role.getRoleCode());
+        if (role == null) {
+            throw new BusinessException("角色不存在或已删除");
+        }
+        // 不能操作超级管理员角色
+        checkIsAdminRole(role.getRoleCode());
 
-            if (CommonConstants.NORMAL_STATUS.equals(role.getStatus())) {
-                role.setStatus(CommonConstants.DISABLE_STATUS);
-            } else {
-                role.setStatus(CommonConstants.NORMAL_STATUS);
-            }
-
-            roleMapper.updateById(role);
-
+        if (!Objects.equals(version, role.getVersion())) {
+            throw new BusinessException("数据已更新，请刷新后重试");
+        }
+        if (status.equals(role.getStatus())) {
+            return CommonConstants.SUCCESS_MESSAGE;
+        }
+        role.setStatus(status);
+        if (roleMapper.updateById(role) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
         }
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -98,24 +105,26 @@ public class RoleServiceImpl implements RoleService {
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
         Role role = roleMapper.selectById(id);
-        if (ObjectUtils.isNotNull(role)) {
-            // 不能操作超级管理员角色
-            checkIsAdminRole(role.getRoleCode());
+        if (role == null) {
+            throw new BusinessException("角色不存在或已删除");
+        }
+        // 不能操作超级管理员角色
+        checkIsAdminRole(role.getRoleCode());
 
-            LambdaQueryWrapper<UserRole> userRoleWrapper = new LambdaQueryWrapper<>();
-            userRoleWrapper.eq(UserRole::getRoleId, id);
-            if (userRoleMapper.selectCount(userRoleWrapper) > 0) {
-                throw new BusinessException(String.format("%1$s已分配，不能删除", role.getRoleName()));
-            }
+        LambdaQueryWrapper<UserRole> userRoleWrapper = new LambdaQueryWrapper<>();
+        userRoleWrapper.eq(UserRole::getRoleId, id);
+        if (userRoleMapper.selectCount(userRoleWrapper) > 0) {
+            throw new BusinessException(String.format("%1$s已分配，不能删除", role.getRoleName()));
+        }
 
-            // 删除角色与权限关联
-            rolePermissionMapper.delete(new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, id));
+        // 删除角色与权限关联
+        rolePermissionMapper.delete(new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, id));
 
-            // 删除角色与部门关联
-            roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getRoleId, id));
+        // 删除角色与部门关联
+        roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getRoleId, id));
 
-            roleMapper.deleteById(id);
-
+        if (roleMapper.deleteById(id) != 1) {
+            throw new BusinessException("角色不存在或已删除");
         }
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -129,7 +138,9 @@ public class RoleServiceImpl implements RoleService {
         checkSameRoleName(role);
 
         // 检查角色编码是否存在
-        checkSameRoleCode(role);
+        if (roleMapper.countByCodeIncludingDeleted(role.getRoleCode()) > 0) {
+            throw new BusinessException("角色编码已存在或已被删除的角色占用");
+        }
 
         role.setCreateBy(SecurityUtils.getUserId());
 
@@ -158,12 +169,15 @@ public class RoleServiceImpl implements RoleService {
         // 检查角色名称是否存在
         checkSameRoleName(role);
 
-        // 检查角色编码是否存在
-        checkSameRoleCode(role);
+        if (!existingRole.getRoleCode().equals(role.getRoleCode())) {
+            throw new BusinessException("角色编码创建后不可修改");
+        }
 
         role.setUpdateBy(SecurityUtils.getUserId());
 
-        roleMapper.updateById(role);
+        if (roleMapper.updateById(role) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -184,7 +198,10 @@ public class RoleServiceImpl implements RoleService {
         updateRole.setDeptCheckStrictly(dto.getDeptCheckStrictly());
         updateRole.setDataScope(dto.getDataScope());
 
-        roleMapper.updateById(updateRole);
+        updateRole.setVersion(dto.getVersion());
+        if (roleMapper.updateById(updateRole) != 1) {
+            throw new BusinessException("角色已更新，请刷新后重试");
+        }
 
         // 先删除角色与部门关联
         roleDeptMapper.delete(new LambdaQueryWrapper<RoleDept>().eq(RoleDept::getRoleId, dto.getId()));
@@ -287,6 +304,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public RoleWithDeptVO roleWithDeptTree(Long roleId) {
         final Role role = roleMapper.selectById(roleId);
         if (role == null) {
@@ -294,6 +312,9 @@ public class RoleServiceImpl implements RoleService {
         }
 
         RoleWithDeptVO roleWithDeptVO = new RoleWithDeptVO();
+        roleWithDeptVO.setVersion(role.getVersion());
+        roleWithDeptVO.setDataScope(role.getDataScope());
+        roleWithDeptVO.setDeptCheckStrictly(role.getDeptCheckStrictly());
         roleWithDeptVO.setCheckedKeys(roleDeptMapper.selectDeptListByRoleId(roleId, role.getDeptCheckStrictly()));
         roleWithDeptVO.setTrees(deptService.tree(new DeptDTO()));
 
@@ -303,15 +324,6 @@ public class RoleServiceImpl implements RoleService {
     private void checkIsAdminRole(String roleCode) {
         if (CommonConstants.ADMIN_ROLE.equals(roleCode)) {
             throw new BusinessException("不允许操作超级管理员角色");
-        }
-    }
-
-    private void checkSameRoleCode(Role role) {
-        LambdaQueryWrapper<Role> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Role::getRoleCode, role.getRoleCode())
-                .ne(ObjectUtils.isNotEmpty(role.getId()), Role::getId, role.getId());
-        if (roleMapper.selectCount(queryWrapper) > 0) {
-            throw new BusinessException("角色编码已存在");
         }
     }
 

@@ -1,5 +1,6 @@
 package com.aegis.modules.user.controller;
 
+import com.aegis.common.domain.dto.StatusDTO;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.common.duplicate.PreventDuplicateSubmit;
 import com.aegis.common.log.BusinessType;
@@ -46,8 +47,8 @@ public class UserController {
     @PutMapping("/updateStatus/{id}")
     @PreventDuplicateSubmit
     @OperationLog(moduleTitle = "修改用户状态", businessType = BusinessType.UPDATE)
-    public String updateStatus(@PathVariable("id") Long id) {
-        return userService.updateStatus(id);
+    public String updateStatus(@PathVariable Long id, @Validated @RequestBody StatusDTO dto) {
+        return userService.updateStatus(id, dto.getStatus(), dto.getVersion());
     }
 
     @Operation(summary = "删除用户")

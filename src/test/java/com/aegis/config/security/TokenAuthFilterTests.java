@@ -1,5 +1,6 @@
 package com.aegis.config.security;
 
+import com.aegis.config.security.customize.SecurityMetadataService;
 import com.aegis.config.security.customize.TokenAuthFilter;
 import com.aegis.config.security.customize.TokenService;
 import com.aegis.modules.user.domain.entity.User;
@@ -9,10 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.List;
+import java.util.Collections;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -24,18 +26,31 @@ class TokenAuthFilterTests {
 
     private final TokenService tokens = mock(TokenService.class);
     private final UserMapper users = mock(UserMapper.class);
-    private final TokenAuthFilter filter = new TokenAuthFilter(tokens, users);
+    private final SecurityMetadataService metadata = mock(SecurityMetadataService.class);
+    private final TokenAuthFilter filter = new TokenAuthFilter(tokens, users, metadata);
+
+    @Test
+    void expiredTokenOnPublicRouteIsTreatedAsGuest() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/doc.html");
+        request.addHeader("Authorization", "Bearer expired");
+        when(metadata.isWhitelisted("/doc.html", "GET")).thenReturn(true);
+        FilterChain chain = mock(FilterChain.class);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+        verify(chain).doFilter(request, response);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
 
     @Test
     void existingSessionUsesCurrentAuthorities() throws Exception {
-        var request = requestWithSession();
-        var user = new User();
+        MockHttpServletRequest request = requestWithSession();
+        User user = new User();
         user.setStatus("0");
-        user.setPermCodeList(List.of("system:user:list"));
+        user.setPermCodeList(Collections.singletonList("system:user:list"));
         when(users.loadSessionUser("demo")).thenReturn(user);
 
         filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
-            var authentication = SecurityContextHolder.getContext().getAuthentication();
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             assertThat(authentication.getAuthorities()).extracting("authority").containsExactly("system:user:list");
         });
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
@@ -43,12 +58,12 @@ class TokenAuthFilterTests {
 
     @Test
     void disabledAccountCannotUseExistingAccessToken() throws Exception {
-        var request = requestWithSession();
-        var user = new User();
+        MockHttpServletRequest request = requestWithSession();
+        User user = new User();
         user.setStatus("1");
         when(users.loadSessionUser("demo")).thenReturn(user);
-        var response = new MockHttpServletResponse();
-        var chain = mock(FilterChain.class);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
 
         filter.doFilter(request, response, chain);
 
@@ -57,10 +72,10 @@ class TokenAuthFilterTests {
     }
 
     private MockHttpServletRequest requestWithSession() {
-        var request = new MockHttpServletRequest("GET", "/user/pageList");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/user/pageList");
         request.addHeader("Authorization", "Bearer access");
         when(tokens.getAuthentication("access")).thenReturn(new UsernamePasswordAuthenticationToken(
-                "demo", null, List.of(new SimpleGrantedAuthority("obsolete"))));
+                "demo", null, Collections.singletonList(new SimpleGrantedAuthority("obsolete"))));
         when(tokens.validateAccessToken("access", "demo")).thenReturn(true);
         return request;
     }

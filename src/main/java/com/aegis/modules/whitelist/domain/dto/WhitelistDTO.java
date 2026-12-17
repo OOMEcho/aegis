@@ -4,12 +4,11 @@ import com.aegis.common.domain.dto.PageDTO;
 import com.aegis.common.validator.EnumString;
 import com.aegis.common.validator.ValidGroup;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 /**
  * 白名单DTO
@@ -26,6 +25,10 @@ public class WhitelistDTO extends PageDTO {
     @Null(groups = ValidGroup.Create.class, message = "应用ID必须为空")
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
+
+    @Schema(description = "版本号")
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
 
     @Schema(description = "请求方法,GET,POST,PUT,DELETE,ALL=不限制")
     @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "请求方法参数不能为空")

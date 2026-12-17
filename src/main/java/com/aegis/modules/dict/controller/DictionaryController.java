@@ -8,8 +8,8 @@ import com.aegis.common.validator.ValidGroup;
 import com.aegis.modules.dict.domain.dto.DictionaryDTO;
 import com.aegis.modules.dict.domain.vo.DictionaryVO;
 import com.aegis.modules.dict.service.DictionaryService;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -34,14 +34,6 @@ public class DictionaryController {
     @GetMapping("/pageList")
     public PageVO<DictionaryVO> pageList(DictionaryDTO dto) {
         return dictionaryService.pageList(dto);
-    }
-
-    @Operation(summary = "删除字典")
-    @DeleteMapping("/delete/{id}")
-    @PreventDuplicateSubmit
-    @OperationLog(moduleTitle = "删除字典", businessType = BusinessType.DELETE)
-    public String delete(@PathVariable("id") Long id) {
-        return dictionaryService.delete(id);
     }
 
     @Operation(summary = "新增字典")

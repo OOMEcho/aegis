@@ -1,6 +1,5 @@
 package com.aegis.modules.log.service.impl;
 
-import cn.idev.excel.FastExcel;
 import com.aegis.common.domain.vo.PageVO;
 import com.aegis.modules.log.domain.dto.SysOperateLogDTO;
 import com.aegis.modules.log.domain.entity.SysOperateLog;
@@ -15,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 
@@ -38,11 +39,20 @@ public class SysOperateLogServiceImpl implements SysOperateLogService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public void export(SysOperateLogDTO dto, HttpServletResponse response) {
         ResponseUtils.setExcelResponse(response);
-        LambdaQueryWrapper<SysOperateLog> queryWrapper = getQueryWrapper(dto);
         try {
-            FastExcel.write(response.getOutputStream(), SysOperateLog.class).sheet("操作日志").doWrite(sysOperateLogMapper.selectList(queryWrapper));
+            LogExporter.write(response.getOutputStream(), "操作日志", SysOperateLog.class,
+                    (cursor, limit) -> {
+                        LambdaQueryWrapper<SysOperateLog> query = getQueryWrapper(dto);
+                        if (cursor != null) {
+                            query.and(w -> w.lt(SysOperateLog::getOperateTime, cursor.getOperateTime())
+                                    .or().eq(SysOperateLog::getOperateTime, cursor.getOperateTime())
+                                    .lt(SysOperateLog::getId, cursor.getId()));
+                        }
+                        return sysOperateLogMapper.selectExportBatch(query, limit);
+                    });
         } catch (IOException e) {
             log.error("操作日志导出失败", e);
             throw new RuntimeException("操作日志导出失败", e);
@@ -55,8 +65,10 @@ public class SysOperateLogServiceImpl implements SysOperateLogService {
                 .like(StringUtils.isNotBlank(dto.getOperateUser()), SysOperateLog::getOperateUser, dto.getOperateUser())
                 .eq(ObjectUtils.isNotEmpty(dto.getBusinessType()), SysOperateLog::getBusinessType, dto.getBusinessType())
                 .eq(StringUtils.isNotBlank(dto.getOperateStatus()), SysOperateLog::getOperateStatus, dto.getOperateStatus())
-                .between(ObjectUtils.isNotEmpty(dto.getBeginTime()) && ObjectUtils.isNotEmpty(dto.getEndTime()), SysOperateLog::getOperateTime, dto.getBeginTime(), dto.getEndTime())
-                .orderByDesc(SysOperateLog::getOperateTime);
+                .ge(dto.getBeginTime() != null, SysOperateLog::getOperateTime, dto.getBeginTime())
+                .lt(dto.getEndTime() != null, SysOperateLog::getOperateTime,
+                        dto.getEndTime() == null ? null : dto.getEndTime().plusDays(1))
+                .orderByDesc(SysOperateLog::getOperateTime, SysOperateLog::getId);
         return queryWrapper;
     }
 }

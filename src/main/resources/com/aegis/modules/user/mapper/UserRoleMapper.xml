@@ -14,6 +14,29 @@
         id,user_id,role_id
     </sql>
 
+    <resultMap id="RolesByUser" type="com.aegis.modules.user.domain.vo.UserVO" autoMapping="false">
+        <id property="id" column="user_id"/>
+        <collection property="roleList" ofType="com.aegis.modules.role.domain.entity.Role" autoMapping="true">
+            <id property="id" column="id"/>
+            <result property="roleName" column="role_name"/>
+            <result property="roleCode" column="role_code"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectRolesByUsers" resultMap="RolesByUser">
+        SELECT ur.user_id, r.*
+        FROM t_user_role ur JOIN t_role r ON r.id = ur.role_id
+        WHERE r.status = '0' AND r.deleted = 0 AND ur.user_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY ur.user_id, r.order_num, r.id
+    </select>
+
+    <select id="selectBoundRoles" resultType="com.aegis.modules.role.domain.entity.Role">
+        SELECT r.*
+        FROM t_role r JOIN t_user_role ur ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId} AND r.deleted = 0
+    </select>
+
     <select id="selectRoleByUserId" resultType="com.aegis.modules.role.domain.entity.Role">
         SELECT r.*
         FROM t_role r

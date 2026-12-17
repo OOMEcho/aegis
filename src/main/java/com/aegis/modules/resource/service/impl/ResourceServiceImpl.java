@@ -54,7 +54,9 @@ public class ResourceServiceImpl implements ResourceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
-        resourceMapper.deleteById(id);
+        if (resourceMapper.deleteById(id) != 1) {
+            throw new BusinessException("记录不存在或已删除");
+        }
 
         // 发布资源变更事件
         dataChangePublisher.publishResourceChange("删除资源,ID: " + id);
@@ -94,7 +96,9 @@ public class ResourceServiceImpl implements ResourceService {
         checkSameResource(resource, url);
 
         resource.setUpdateBy(SecurityUtils.getUserId());
-        resourceMapper.updateById(resource);
+        if (resourceMapper.updateById(resource) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         // 发布资源变更事件
         dataChangePublisher.publishResourceChange("更新资源,ID: " + resource.getId());

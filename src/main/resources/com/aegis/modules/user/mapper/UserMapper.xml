@@ -53,7 +53,7 @@
                  LEFT JOIN t_user_role ur ON ur.user_id = u.id
                  LEFT JOIN t_role r ON ur.role_id = r.id AND r.deleted = 0 AND r.status = '0'
                  LEFT JOIN t_role_permission rp ON rp.role_id = r.id
-                 LEFT JOIN t_permission p ON p.perm_code = rp.perm_code AND p.deleted = 0 AND p.status = '0'
+                 LEFT JOIN t_permission p ON p.perm_code = rp.perm_code AND p.status = '0'
         WHERE u.deleted = 0
     </sql>
 
@@ -68,4 +68,13 @@
         <include refid="UserWithPermissions"/>
           AND u.username = #{username}
     </select>
+    <select id="countByUsernameIncludingDeleted" resultType="int">
+        SELECT COUNT(*) FROM t_user WHERE username = #{username}
+    </select>
+
+    <update id="retireUser">
+        UPDATE t_user SET deleted = 1, email = NULL, phone = NULL,
+            version = version + 1, update_by = #{operatorId}, update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND deleted = 0
+    </update>
 </mapper>

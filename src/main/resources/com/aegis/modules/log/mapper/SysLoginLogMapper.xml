@@ -30,4 +30,17 @@
         GROUP BY DATE_FORMAT(login_time, '%Y-%m-%d')
         ORDER BY DATE_FORMAT(login_time, '%Y-%m-%d')
     </select>
+
+    <!-- 每批读取前释放上一批的会话缓存，仅使用服务端构造的查询条件。 -->
+    <select id="selectExportBatch" resultMap="BaseResultMap" flushCache="true" useCache="false">
+        SELECT <include refid="Base_Column_List"/> FROM t_sys_login_log
+        ${ew.customSqlSegment}
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteExpired">
+        DELETE FROM t_sys_login_log
+        WHERE login_time &lt; #{cutoff}
+        ORDER BY login_time, id LIMIT 1000
+    </delete>
 </mapper>

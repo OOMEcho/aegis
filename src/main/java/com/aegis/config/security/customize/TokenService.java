@@ -3,6 +3,7 @@ package com.aegis.config.security.customize;
 import com.aegis.common.constant.RedisConstants;
 import com.aegis.utils.RedisUtils;
 import lombok.Data;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -15,7 +16,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -55,6 +58,10 @@ public class TokenService {
     @Value("${token.access-expiration:900}")
     private long accessExpiration;
 
+    /**
+     * refresh token 过期时间（秒）
+     */
+    @Getter
     @Value("${token.refresh-expiration:604800}")
     private long refreshExpiration;
 
@@ -192,16 +199,23 @@ public class TokenService {
     }
 
     /**
-     * 获取 refresh token 过期时间（秒）
+     * 批量查询当前页的在线用户
+     *
+     * @param usernames 用户名列表
+     * @return 在线用户名集合
      */
-    public long getRefreshExpiration() {
-        return refreshExpiration;
-    }
-
-    /**
-     * 检查用户是否在线
-     */
-    public boolean isOnline(String username) {
-        return redisUtils.hasKey(RedisConstants.USER_SESSION + username);
+    public Set<String> onlineUsers(List<String> usernames) {
+        List<String> keys = usernames.stream().map(name -> RedisConstants.USER_SESSION + name)
+                .collect(Collectors.toList());
+        Set<String> online = new HashSet<>();
+        if (!keys.isEmpty()) {
+            List<String> sessions = redisUtils.multiGet(keys);
+            for (int i = 0; i < usernames.size(); i++) {
+                if (sessions.get(i) != null) {
+                    online.add(usernames.get(i));
+                }
+            }
+        }
+        return online;
     }
 }

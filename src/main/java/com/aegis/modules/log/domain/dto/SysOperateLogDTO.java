@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 /**
  * 操作日志DTO
@@ -33,9 +33,9 @@ public class SysOperateLogDTO extends PageDTO {
 
     @Schema(description = "开始时间")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private Date beginTime;
+    private LocalDate beginTime;
 
     @Schema(description = "结束时间")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private Date endTime;
+    private LocalDate endTime;
 }

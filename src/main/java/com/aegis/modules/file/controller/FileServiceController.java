@@ -9,6 +9,7 @@ import com.aegis.common.log.OperationLog;
 import com.aegis.modules.file.domain.dto.FileMetadataPageDTO;
 import com.aegis.modules.file.domain.dto.PresignedUploadCompleteDTO;
 import com.aegis.modules.file.domain.entity.FileMetadata;
+import com.aegis.modules.file.domain.vo.BatchUploadResult;
 import com.aegis.modules.file.service.FileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,7 +48,7 @@ public class FileServiceController {
     @Operation(summary = "文件上传")
     @PostMapping("/upload")
     @PreventDuplicateSubmit
-    @RateLimiter(time = 60, count = 20)
+    @RateLimiter
     @OperationLog(moduleTitle = "文件上传", businessType = BusinessType.IMPORT)
     public FileMetadata uploadFile(@RequestParam("file") MultipartFile file, @RequestParam(value = "directory", required = false) String directory) {
         return fileService.uploadFile(file, directory);
@@ -56,9 +57,9 @@ public class FileServiceController {
     @Operation(summary = "批量文件上传")
     @PostMapping("/upload/batch")
     @PreventDuplicateSubmit
-    @RateLimiter(time = 60, count = 10)
+    @RateLimiter(count = 10)
     @OperationLog(moduleTitle = "批量文件上传", businessType = BusinessType.IMPORT)
-    public List<FileMetadata> uploadBatchFiles(@RequestParam("files") MultipartFile[] files, @RequestParam(value = "directory", required = false) String directory) {
+    public List<BatchUploadResult> uploadBatchFiles(@RequestParam("files") MultipartFile[] files, @RequestParam(value = "directory", required = false) String directory) {
         return fileService.uploadBatchFiles(files, directory);
     }
 
@@ -72,7 +73,7 @@ public class FileServiceController {
 
     @Operation(summary = "文件公开预览")
     @GetMapping("/preview/{id}")
-    public void preview(@PathVariable("id") Long id, HttpServletResponse response) {
+    public void preview(@PathVariable Long id, HttpServletResponse response) {
         fileService.preview(id, response);
     }
 
@@ -95,9 +96,9 @@ public class FileServiceController {
     @Operation(summary = "指定存储平台上传文件")
     @PostMapping("/upload/{platform}")
     @PreventDuplicateSubmit
-    @RateLimiter(time = 60, count = 20)
+    @RateLimiter
     @OperationLog(moduleTitle = "指定存储平台上传文件", businessType = BusinessType.IMPORT)
-    public FileMetadata uploadFileWithPlatform(@PathVariable("platform") StoragePlatform platform, @RequestParam("file") MultipartFile file, @RequestParam(value = "directory", required = false) String directory) {
+    public FileMetadata uploadFileWithPlatform(@PathVariable StoragePlatform platform, @RequestParam("file") MultipartFile file, @RequestParam(value = "directory", required = false) String directory) {
         return fileService.uploadFileWithPlatform(platform, file, directory);
     }
 

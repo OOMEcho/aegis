@@ -10,7 +10,6 @@
         <result property="updateBy" column="update_by"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
-        <result property="deleted" column="deleted"/>
         <result property="version" column="version"/>
         <result property="remark" column="remark"/>
         <result property="dictName" column="dict_name"/>
@@ -22,7 +21,7 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,create_by,update_by,create_time,update_time,deleted,
+        id,create_by,update_by,create_time,update_time,
         version,remark,dict_name,dict_type,dict_sort,
         dict_label,dict_value,status
     </sql>

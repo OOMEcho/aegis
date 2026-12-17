@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
@@ -91,6 +92,15 @@ public class GlobalExceptionHandler {
     public Result<?> handleValidationException(HttpServletRequest request, ValidationException e) {
         logError(request, e);
         return Result.error(ResultCodeEnum.BAD_REQUEST.getCode(), e.getMessage());
+    }
+
+    /**
+     * 处理数据库唯一约束冲突
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Result<?> handleDuplicateKey() {
+        return Result.error(ResultCodeEnum.BAD_REQUEST.getCode(), "数据已存在，请核对唯一字段或刷新后重试");
     }
 
     /**

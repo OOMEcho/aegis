@@ -56,7 +56,9 @@ public class WhitelistServiceImpl implements WhitelistService {
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
         // 删除白名单
-        whitelistMapper.deleteById(id);
+        if (whitelistMapper.deleteById(id) != 1) {
+            throw new BusinessException("记录不存在或已删除");
+        }
 
         // 发布白名单变更事件
         dataChangePublisher.publishWhitelistChange("删除白名单,ID: " + id);
@@ -95,7 +97,9 @@ public class WhitelistServiceImpl implements WhitelistService {
         checkSameWhitelist(whitelist, url);
 
         whitelist.setUpdateBy(SecurityUtils.getUserId());
-        whitelistMapper.updateById(whitelist);
+        if (whitelistMapper.updateById(whitelist) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         dataChangePublisher.publishWhitelistChange("更新白名单,ID: " + whitelist.getId());
 

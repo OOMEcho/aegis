@@ -29,6 +29,10 @@ public class RoleDTO extends PageDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @Schema(description = "版本号")
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @Schema(description = "备注")
     private String remark;
 
@@ -47,6 +51,9 @@ public class RoleDTO extends PageDTO {
 
     @Schema(description = "数据范围(1-全部数据权限,2-自定数据权限,3-本部门数据权限,4-本部门及以下数据权限,5-仅本人数据权限)")
     private String dataScope;
+
+    @Schema(description = "仅查询当前操作者可分配的角色")
+    private boolean assignableOnly;
 
     @Schema(description = "部门树选择项是否关联显示")
     private Integer deptCheckStrictly;

@@ -23,6 +23,10 @@ public class ResourceDTO extends PageDTO {
     @NotNull(message = "ID不能为空", groups = {ValidGroup.Update.class})
     private Long id;
 
+    @Schema(description = "版本号")
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @Schema(description = "请求方法(GET/POST/PUT/DELETE/ALL)")
     @NotBlank(message = "请求方法不能为空", groups = {ValidGroup.Create.class, ValidGroup.Update.class})
     private String requestMethod;

@@ -11,6 +11,7 @@ import com.aegis.utils.SecurityUtils;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -20,7 +21,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
-import java.util.List;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.Collections;
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +40,32 @@ class NoticePublicationTests {
     private final NoticeConvert convert = mock(NoticeConvert.class);
     private final NoticeServiceImpl service = new NoticeServiceImpl(noticeMapper, noticeUserMapper, convert);
 
+    @Test
+    void scheduledPublicationRechecksTimeAfterLocking() {
+        Notice postponed = new Notice();
+        postponed.setStatus("0");
+        postponed.setTargetType(1);
+        postponed.setPublishTime(new Date(System.currentTimeMillis() + 60000));
+        when(noticeMapper.selectOne(any())).thenReturn(postponed);
+
+        service.doPublish(10L, null);
+
+        verifyNoInteractions(noticeUserMapper);
+        assertThat(postponed.getStatus()).isEqualTo("0");
+    }
+
+    @Test
+    void staleDraftCannotOverwritePublishedContent() {
+        NoticeDTO dto = new NoticeDTO();
+        dto.setId(10L);
+        dto.setVersion(1);
+        Notice existing = new Notice();
+        existing.setVersion(2);
+        when(noticeMapper.selectOne(any())).thenReturn(existing);
+        assertThatThrownBy(() -> service.update(dto)).hasMessageContaining("刷新");
+        verifyNoInteractions(convert, noticeUserMapper);
+    }
+
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
@@ -48,7 +78,7 @@ class NoticePublicationTests {
         notice.setTargetType(1);
         when(convert.toNotice(dto)).thenReturn(notice);
 
-        try (var security = mockStatic(SecurityUtils.class)) {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getUserId).thenReturn(7L);
             service.add(dto);
         }
@@ -62,15 +92,15 @@ class NoticePublicationTests {
     @Test
     void publisherCanSendImmediately() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "publisher", null, List.of(new SimpleGrantedAuthority("system:notice:publish"))));
+                "publisher", null, Collections.singletonList(new SimpleGrantedAuthority("system:notice:publish"))));
         NoticeDTO dto = new NoticeDTO();
         Notice notice = new Notice();
         notice.setId(10L);
         notice.setTargetType(1);
         when(convert.toNotice(dto)).thenReturn(notice);
-        when(noticeUserMapper.selectAllUserIds()).thenReturn(List.of(8L));
+        when(noticeUserMapper.selectAllUserIds()).thenReturn(Collections.singletonList(8L));
 
-        try (var security = mockStatic(SecurityUtils.class)) {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getUserId).thenReturn(7L);
             service.add(dto);
         }
@@ -84,7 +114,7 @@ class NoticePublicationTests {
     void scheduledPublicationRollsBackStatusIfRecipientsCannotBeSaved() throws Exception {
         JdbcDataSource source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:notice_publication;MODE=MySQL");
-        try (var keepAlive = source.getConnection(); var setup = keepAlive.createStatement()) {
+        try (Connection keepAlive = source.getConnection(); Statement setup = keepAlive.createStatement()) {
             setup.execute("CREATE TABLE notice_status (id BIGINT PRIMARY KEY, status CHAR(1))");
             setup.execute("INSERT INTO notice_status VALUES (10, '0')");
             JdbcTemplate jdbc = new JdbcTemplate(source);
@@ -92,16 +122,19 @@ class NoticePublicationTests {
             Notice pending = new Notice();
             pending.setId(10L);
             pending.setStatus("0");
+            pending.setPublishTime(new Date(0));
             pending.setTargetType(1);
             when(noticeMapper.selectOne(any())).thenReturn(pending);
             when(noticeMapper.updateById(pending)).thenAnswer(call ->
                     jdbc.update("UPDATE notice_status SET status = ? WHERE id = ?", pending.getStatus(), 10L));
-            when(noticeUserMapper.selectAllUserIds()).thenReturn(List.of(8L));
+            when(noticeUserMapper.selectAllUserIds()).thenReturn(Collections.singletonList(8L));
             when(noticeUserMapper.insert(anyList())).thenThrow(new IllegalStateException("保存收件人失败"));
 
             ProxyFactory factory = new ProxyFactory(service);
-            factory.addAdvice(new TransactionInterceptor(
-                    new DataSourceTransactionManager(source), new AnnotationTransactionAttributeSource()));
+            TransactionInterceptor interceptor = new TransactionInterceptor();
+            interceptor.setTransactionManager(new DataSourceTransactionManager(source));
+            interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+            factory.addAdvice(interceptor);
             NoticeService transactionalService = (NoticeService) factory.getProxy();
 
             assertThatThrownBy(() -> transactionalService.doPublish(10L, null))
@@ -115,7 +148,9 @@ class NoticePublicationTests {
     void editingPublishedNoticeDoesNotChangeDeliveryOrSendAgain() {
         NoticeDTO dto = new NoticeDTO();
         dto.setId(10L);
+        dto.setVersion(2);
         Notice published = new Notice();
+        published.setVersion(2);
         published.setStatus("1");
         when(noticeMapper.selectOne(any())).thenReturn(published);
 
@@ -126,7 +161,7 @@ class NoticePublicationTests {
         editable.setStatus("0");
         when(convert.toNotice(dto)).thenReturn(editable);
 
-        try (var security = mockStatic(SecurityUtils.class)) {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getUserId).thenReturn(7L);
             service.update(dto);
         }

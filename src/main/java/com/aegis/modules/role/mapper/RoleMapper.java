@@ -15,9 +15,17 @@ import java.util.Set;
  *
  * @author xuesong.lei
  * @since 2025-08-30
- * @Entity: com.aegis.modules.role.domain.entity.Role
+ * @see Role
  */
 public interface RoleMapper extends BaseMapper<Role> {
+
+    /**
+     * 根据角色编码统计角色数量，包含已逻辑删除的角色
+     *
+     * @param code 角色编码
+     * @return 角色数量
+     */
+    int countByCodeIncludingDeleted(@Param("code") String code);
 
     /**
      * 获取用户通过启用角色获准访问的自定义部门
@@ -55,7 +63,3 @@ public interface RoleMapper extends BaseMapper<Role> {
     List<UserVO> unallocatedList(@Param("dto") UserAndRoleQueryDTO dto,
                                @Param("scope") DataPermissionContext scope);
 }
-
-
-
-

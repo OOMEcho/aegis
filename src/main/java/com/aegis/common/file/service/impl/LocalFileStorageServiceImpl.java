@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.time.Duration;
 
 /**
@@ -82,7 +83,7 @@ public class LocalFileStorageServiceImpl extends AbstractFileStorageService {
     @Override
     public void delete(String filePath) {
         try {
-            FileUtil.del(filePath);
+            Files.deleteIfExists(Paths.get(filePath));
         } catch (Exception e) {
             log.error("删除本地文件失败: {}", filePath, e);
             throw new BusinessException("删除失败,请联系系统管理员");

@@ -1,12 +1,11 @@
 package com.aegis.modules.dict.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.io.Serializable;
@@ -67,14 +66,6 @@ public class Dictionary implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date updateTime;
-
-    /**
-     * 逻辑删除标记(0=正常,1=删除)
-     */
-    @Schema(description = "逻辑删除标记(0=正常,1=删除)")
-    @TableLogic
-    @TableField(value = "deleted")
-    private Integer deleted;
 
     /**
      * 版本号,用于乐观锁

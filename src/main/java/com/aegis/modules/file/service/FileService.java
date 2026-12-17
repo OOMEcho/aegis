@@ -5,10 +5,11 @@ import com.aegis.common.file.StoragePlatform;
 import com.aegis.modules.file.domain.dto.FileMetadataPageDTO;
 import com.aegis.modules.file.domain.dto.PresignedUploadCompleteDTO;
 import com.aegis.modules.file.domain.entity.FileMetadata;
-import org.springframework.web.multipart.MultipartFile;
-
+import com.aegis.modules.file.domain.vo.BatchUploadResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 import java.util.Map;
 
@@ -42,9 +43,9 @@ public interface FileService {
      *
      * @param files     文件数组
      * @param directory 目录
-     * @return 文件元数据列表
+     * @return 按请求顺序返回各文件的上传结果
      */
-    List<FileMetadata> uploadBatchFiles(MultipartFile[] files, String directory);
+    List<BatchUploadResult> uploadBatchFiles(MultipartFile[] files, String directory);
 
     /**
      * 下载文件

@@ -23,14 +23,6 @@ public interface DictionaryService {
     PageVO<DictionaryVO> pageList(DictionaryDTO dto);
 
     /**
-     * 删除字典
-     *
-     * @param id 字典ID
-     * @return 响应消息
-     */
-    String delete(Long id);
-
-    /**
      * 新增字典
      *
      * @param dto 字典DTO

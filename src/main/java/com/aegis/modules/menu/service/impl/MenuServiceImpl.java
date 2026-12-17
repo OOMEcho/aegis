@@ -73,7 +73,9 @@ public class MenuServiceImpl implements MenuService {
         // 删除菜单与权限的关联
         menuPermissionMapper.delete(new LambdaQueryWrapper<MenuPermission>().eq(MenuPermission::getMenuId, id));
 
-        menuMapper.deleteById(id);
+        if (menuMapper.deleteById(id) != 1) {
+            throw new BusinessException("记录不存在或已删除");
+        }
 
         return CommonConstants.SUCCESS_MESSAGE;
     }
@@ -83,28 +85,16 @@ public class MenuServiceImpl implements MenuService {
     public String add(MenuDTO dto) {
         Menu menu = menuConvert.toMenu(dto);
 
-        checkSameMune(menu);
+        checkSameMenu(menu);
 
-        // 检查父菜单状态
-        if (menu.getParentId() != null && menu.getParentId() != 0L) {
-            Menu parentMenu = menuMapper.selectById(menu.getParentId());
-            if (parentMenu == null) {
-                throw new BusinessException("父菜单不存在");
-            }
-            if (CommonConstants.DISABLE_STATUS.equals(parentMenu.getStatus())) {
-                throw new BusinessException("父菜单已停用，不允许新增子菜单");
-            }
-            // 检查父菜单类型，只有目录才能创建子菜单
-            if (!"D".equals(parentMenu.getMenuType())) {
-                throw new BusinessException("只有目录类型的菜单才能创建子菜单");
-            }
-        }
+        checkParent(menu);
 
         // 检查菜单层级，最多只能有4层
         checkMenuLevel(menu.getParentId());
 
         // 自动处理路由地址
         buildMenuPath(menu);
+        validatePath(menu);
 
         menu.setCreateBy(SecurityUtils.getUserId());
         menuMapper.insert(menu);
@@ -117,7 +107,7 @@ public class MenuServiceImpl implements MenuService {
     public String update(MenuDTO dto) {
         Menu menu = menuConvert.toMenu(dto);
 
-        checkSameMune(menu);
+        checkSameMenu(menu);
 
         if (dto.getParentId().equals(dto.getId())) {
             throw new BusinessException("修改菜单'" + dto.getMenuName() + "'失败,上级菜单不能选择自己");
@@ -131,16 +121,7 @@ public class MenuServiceImpl implements MenuService {
 
         // 如果修改了父菜单，需要检查新的层级是否超过4层
         if (!oldMenu.getParentId().equals(menu.getParentId())) {
-            // 检查新的父菜单类型，只有目录才能创建子菜单
-            if (menu.getParentId() != null && menu.getParentId() != 0L) {
-                Menu newParentMenu = menuMapper.selectById(menu.getParentId());
-                if (newParentMenu == null) {
-                    throw new BusinessException("父菜单不存在");
-                }
-                if (!"D".equals(newParentMenu.getMenuType())) {
-                    throw new BusinessException("只有目录类型的菜单才能创建子菜单");
-                }
-            }
+            checkParent(menu);
             checkMoveLevel(menu);
         }
 
@@ -155,13 +136,20 @@ public class MenuServiceImpl implements MenuService {
             }
         }
 
-        // 自动处理路由地址
+        // 有子节点的目录不能改为页面菜单
+        if ("M".equals(menu.getMenuType()) && menuMapper.selectCount(
+                new LambdaQueryWrapper<Menu>().eq(Menu::getParentId, menu.getId())) > 0) {
+            throw new BusinessException("存在子菜单的目录不能变更为菜单");
+        }
         String oldPath = oldMenu.getPath();
         buildMenuPath(menu);
+        validatePath(menu);
         String newPath = menu.getPath();
 
         menu.setUpdateBy(SecurityUtils.getUserId());
-        menuMapper.updateById(menu);
+        if (menuMapper.updateById(menu) != 1) {
+            throw new BusinessException("数据已更新或删除，请刷新后重试");
+        }
 
         // 如果路径发生变化，需要级联更新所有子孙菜单的路径
         if (!oldPath.equals(newPath)) {
@@ -206,7 +194,43 @@ public class MenuServiceImpl implements MenuService {
         return CommonConstants.SUCCESS_MESSAGE;
     }
 
-    private void checkSameMune(Menu menu) {
+    /**
+     * 校验上级菜单是否为已启用的目录，根节点无需校验
+     *
+     * @param menu 待新增或修改的菜单
+     */
+    private void checkParent(Menu menu) {
+        if (menu.getParentId() == null || menu.getParentId() == 0L) {
+            return;
+        }
+        Menu parent = menuMapper.selectById(menu.getParentId());
+        if (parent == null || !CommonConstants.NORMAL_STATUS.equals(parent.getStatus())
+                || !"D".equals(parent.getMenuType())) {
+            throw new BusinessException("请选择已启用的目录作为上级菜单");
+        }
+    }
+
+    /**
+     * 校验菜单完整路径的格式、长度及唯一性
+     *
+     * @param menu 已拼接上级路径的菜单
+     */
+    private void validatePath(Menu menu) {
+        if (!menu.getPath().matches("(/[a-zA-Z0-9_-]+)+") || menu.getPath().length() > 128) {
+            throw new BusinessException("菜单路径格式错误或超过128个字符");
+        }
+        if (menuMapper.selectCount(new LambdaQueryWrapper<Menu>().eq(Menu::getPath, menu.getPath())
+                .ne(menu.getId() != null, Menu::getId, menu.getId())) > 0) {
+            throw new BusinessException("菜单路径已被使用");
+        }
+    }
+
+    /**
+     * 检查同一上级菜单下是否存在重名菜单
+     *
+     * @param menu 待新增或修改的菜单
+     */
+    private void checkSameMenu(Menu menu) {
         LambdaQueryWrapper<Menu> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Menu::getMenuName, menu.getMenuName())
                 .eq(Menu::getParentId, menu.getParentId())
@@ -363,9 +387,13 @@ public class MenuServiceImpl implements MenuService {
             // 将子菜单路径中的旧父路径替换为新父路径
             // 例如：oldParentPath="/system", newParentPath="/admin"
             //      oldChildPath="/system/user" -> newChildPath="/admin/user"
-            String newChildPath = oldChildPath.replaceFirst("^" + oldParentPath, newParentPath);
+            if (!oldChildPath.startsWith(oldParentPath + "/")) {
+                throw new BusinessException("下级菜单路径与原目录不一致，请先调整下级菜单");
+            }
+            String newChildPath = newParentPath + oldChildPath.substring(oldParentPath.length());
 
             child.setPath(newChildPath);
+            validatePath(child);
             child.setUpdateBy(SecurityUtils.getUserId());
             updateList.add(child);
 
@@ -393,7 +421,9 @@ public class MenuServiceImpl implements MenuService {
         if (parentMenu != null && CommonConstants.DISABLE_STATUS.equals(parentMenu.getStatus())) {
             parentMenu.setStatus(CommonConstants.NORMAL_STATUS);
             parentMenu.setUpdateBy(SecurityUtils.getUserId());
-            menuMapper.updateById(parentMenu);
+            if (menuMapper.updateById(parentMenu) != 1) {
+                throw new BusinessException("数据已更新或删除，请刷新后重试");
+            }
 
             // 继续向上递归
             updateParentMenuStatusNormal(parentMenu);

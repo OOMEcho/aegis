@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -47,7 +48,11 @@ public class SecurityMetadataService {
     }
 
     /**
-     * 获取指定URL和HTTP方法需要的角色
+     * 获取指定URL和HTTP方法需要的权限编码
+     *
+     * @param requestURI 请求路径
+     * @param method 请求方法
+     * @return 白名单返回null，未绑定资源返回仅需登录的标识，其余返回匹配的权限编码
      */
     public Set<String> getRequiredPermissions(String requestURI, String method) {
         // 判断请求路径是否在白名单内,在白名单内直接放行
@@ -56,22 +61,26 @@ public class SecurityMetadataService {
         }
 
         // 从 t_resource 中匹配 (request_method + request_uri)，获取 perm_code
-        List<Resource> allResource = loadDataSourceAllResource();
-        for (Resource resource : allResource) {
-            if (matchesRequestMethod(resource.getRequestMethod(), method) &&
-                    antPathMatcher.match(resource.getRequestUri(), requestURI)) {
-                return Set.of(resource.getPermCode());
-            }
-        }
-
-        // 默认需要认证但无特定角色要求
-        return Set.of(CommonConstants.NONE);
+        Comparator<Resource> priority = Comparator
+                .comparing(Resource::getRequestUri, antPathMatcher.getPatternComparator(requestURI))
+                .thenComparing(rule -> CommonConstants.REQUEST_METHOD_ALL.equalsIgnoreCase(rule.getRequestMethod()))
+                .thenComparing(Resource::getRequestUri);
+        return loadDataSourceAllResource().stream()
+                .filter(rule -> matchesRequestMethod(rule.getRequestMethod(), method)
+                        && antPathMatcher.match(rule.getRequestUri(), requestURI))
+                .min(priority)
+                .map(rule -> Set.of(rule.getPermCode()))
+                .orElseGet(() -> Set.of(CommonConstants.NONE));
     }
 
     /**
      * 检查URL是否在白名单中
+     *
+     * @param requestURI 请求路径
+     * @param method 请求方法
+     * @return 是否匹配白名单
      */
-    private boolean isWhitelisted(String requestURI, String method) {
+    public boolean isWhitelisted(String requestURI, String method) {
         List<Whitelist> whitelists = loadDataSourceAllWhitelist();
         return whitelists.stream()
                 .anyMatch(whitelist ->
@@ -89,7 +98,7 @@ public class SecurityMetadataService {
 
     /**
      * 加载所有的资源存入Redis中（使用分布式锁避免并发重复查询）
-     * 在新增、修改、删除资源时,发布事件监听器{@link DataChangeListener},重新加载
+     * 资源变更提交后由 {@link DataChangeListener} 清理缓存，下次访问时重新加载
      */
     public List<Resource> loadDataSourceAllResource() {
         // 第一次检查（无锁）
@@ -134,7 +143,7 @@ public class SecurityMetadataService {
 
     /**
      * 加载所有的白名单存入Redis中（使用分布式锁避免并发重复查询）
-     * 在新增、修改、删除白名单时,发布事件监听器{@link DataChangeListener},重新加载
+     * 白名单变更提交后由 {@link DataChangeListener} 清理缓存，下次访问时重新加载
      */
     public List<Whitelist> loadDataSourceAllWhitelist() {
         // 第一次检查（无锁）

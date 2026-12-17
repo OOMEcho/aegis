@@ -25,6 +25,9 @@ public class UserVO {
     @Schema(description = "主键ID")
     private Long id;
 
+    @Schema(description = "版本号")
+    private Integer version;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @Schema(description = "创建时间")
     private Date createTime;
@@ -70,6 +73,9 @@ public class UserVO {
 
     @Schema(description = "角色列表")
     private List<Role> roleList;
+
+    @Schema(description = "当前操作者可撤销的已绑定角色ID")
+    private List<Long> revocableRoleIds;
 
     @Schema(description = "权限列表")
     private List<String> permissions;

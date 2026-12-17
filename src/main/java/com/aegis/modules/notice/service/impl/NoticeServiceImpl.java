@@ -16,7 +16,6 @@ import com.aegis.utils.PageUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +37,27 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class NoticeServiceImpl implements NoticeService {
+
+    /**
+     * 通知发布状态
+     */
+    private enum NoticeStatus {
+
+        /** 未发布 */
+        DRAFT("0"),
+
+        /** 已发布 */
+        PUBLISHED("1"),
+
+        /** 已撤销 */
+        REVOKED("2");
+
+        private final String code;
+
+        NoticeStatus(String code) {
+            this.code = code;
+        }
+    }
 
     private static final String PUBLISH_PERMISSION = "system:notice:publish";
 
@@ -67,7 +87,7 @@ public class NoticeServiceImpl implements NoticeService {
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
         Notice notice = getNoticeForUpdate(id);
-        if (!CommonConstants.NORMAL_STATUS.equals(notice.getStatus())) {
+        if (!NoticeStatus.DRAFT.code.equals(notice.getStatus())) {
             throw new BusinessException("只能删除未发布的通知");
         }
 
@@ -103,11 +123,14 @@ public class NoticeServiceImpl implements NoticeService {
         dto.setNoticeContent(HtmlSanitizer.sanitize(dto.getNoticeContent()));
 
         Notice existing = getNoticeForUpdate(dto.getId());
+        if (dto.getVersion() == null || !Objects.equals(dto.getVersion(), existing.getVersion())) {
+            throw new BusinessException("通知已更新，请刷新后重试");
+        }
         Notice notice = noticeConvert.toNotice(dto);
         notice.setUpdateBy(SecurityUtils.getUserId());
 
         // 已发布或已撤回的通知只更新内容等基本信息，保留原收件人和发布时间
-        if (!CommonConstants.NORMAL_STATUS.equals(existing.getStatus())) {
+        if (!NoticeStatus.DRAFT.code.equals(existing.getStatus())) {
             notice.setStatus(null);
             notice.setTargetType(null);
             notice.setTargetIds(null);
@@ -144,10 +167,10 @@ public class NoticeServiceImpl implements NoticeService {
     @Transactional(rollbackFor = Exception.class)
     public String revoke(Long id) {
         Notice notice = getNoticeForUpdate(id);
-        if (!CommonConstants.DISABLE_STATUS.equals(notice.getStatus())) {
+        if (!NoticeStatus.PUBLISHED.code.equals(notice.getStatus())) {
             throw new BusinessException("只能撤销已发布的通知");
         }
-        notice.setStatus("2"); // 撤销状态
+        notice.setStatus(NoticeStatus.REVOKED.code); // 撤销状态
         notice.setUpdateBy(SecurityUtils.getUserId());
         noticeMapper.updateById(notice);
 
@@ -163,15 +186,19 @@ public class NoticeServiceImpl implements NoticeService {
     @Transactional(rollbackFor = Exception.class)
     public void doPublish(Long id, Long userId) {
         Notice notice = getNoticeForUpdate(id);
-        if (!CommonConstants.NORMAL_STATUS.equals(notice.getStatus())) {
+        if (!NoticeStatus.DRAFT.code.equals(notice.getStatus())) {
             throw new BusinessException("只能发布未发布的通知");
         }
 
         if (userId == null) {
+            // 扫描与加锁之间管理员可能已延期，手动发布不受计划时间限制。
+            if (notice.getPublishTime() == null || notice.getPublishTime().after(new Date())) {
+                return;
+            }
             userId = CommonConstants.SUPER_ADMIN_ID;
         }
 
-        notice.setStatus(CommonConstants.DISABLE_STATUS);
+        notice.setStatus(NoticeStatus.PUBLISHED.code);
         notice.setUpdateBy(userId);
         notice.setPublishTime(new Date());
         noticeMapper.updateById(notice);
@@ -196,7 +223,7 @@ public class NoticeServiceImpl implements NoticeService {
      */
     private boolean prepareDelivery(NoticeDTO dto, Notice notice, Notice existing) {
         notice.setTargetIds(buildTargetIdsString(notice.getTargetType(), dto.getTargetIds()));
-        notice.setStatus(CommonConstants.NORMAL_STATUS);
+        notice.setStatus(NoticeStatus.DRAFT.code);
 
         Date publishTime = dto.getPublishTime();
         var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -213,7 +240,7 @@ public class NoticeServiceImpl implements NoticeService {
 
         Date now = new Date();
         if (publishTime == null || !publishTime.after(now)) {
-            notice.setStatus(CommonConstants.DISABLE_STATUS);
+            notice.setStatus(NoticeStatus.PUBLISHED.code);
             notice.setPublishTime(now);
             return true;
         }

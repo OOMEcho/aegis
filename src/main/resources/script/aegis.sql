@@ -10,20 +10,20 @@ CREATE TABLE `t_user`
     `version`         INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `remark`          VARCHAR(100)             DEFAULT NULL COMMENT '备注',
     `dept_id`         BIGINT                   DEFAULT NULL COMMENT '部门ID',
-    `username`        VARCHAR(16)     NOT NULL COMMENT '用户名',
+    `username`        VARCHAR(32)     NOT NULL COMMENT '用户名',
     `password`        VARCHAR(255)    NOT NULL COMMENT '密码',
-    `nickname`        VARCHAR(16)              DEFAULT NULL COMMENT '呢称',
-    `email`           VARCHAR(32)     NOT NULL COMMENT '邮箱',
+    `nickname`        VARCHAR(64)              DEFAULT NULL COMMENT '呢称',
+    `email`           VARCHAR(254)     DEFAULT NULL COMMENT '邮箱',
     `sex`             CHAR(1)                  DEFAULT '0' COMMENT '性别(0-男,1-女)',
-    `phone`           VARCHAR(11)              DEFAULT NULL COMMENT '电话',
+    `phone`           VARCHAR(20)              DEFAULT NULL COMMENT '电话',
     `avatar`          VARCHAR(255)             DEFAULT NULL COMMENT '头像',
     `status`          CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1-停用)',
     `last_login_ip`   VARCHAR(32)              DEFAULT NULL COMMENT '最后登录IP',
     `last_login_time` DATETIME                 DEFAULT NULL COMMENT '最后登录时间',
+    UNIQUE KEY `uk_username` (`username`),
+    UNIQUE KEY `uk_email` (`email`),
     PRIMARY KEY (`id`) USING BTREE,
-    UNIQUE KEY `uk_username` (`username`) USING BTREE,
-    UNIQUE KEY `uk_email` (`email`) USING BTREE,
-    INDEX `idx_user_phone` (`phone`),
+    UNIQUE KEY `uk_phone` (`phone`),
     INDEX `idx_user_dept_id` (`dept_id`),
     INDEX `idx_user_deleted_create_time` (`deleted`, `create_time`),
     INDEX `idx_user_create_by` (`create_by`)
@@ -73,7 +73,7 @@ CREATE TABLE `t_role`
     `status`              CHAR(1)         NOT NULL DEFAULT '0' COMMENT '角色状态(0-正常,1-停用)',
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_role_deleted_status` (`deleted`, `status`),
-    INDEX `idx_role_role_code` (`role_code`),
+    UNIQUE KEY `uk_role_code` (`role_code`),
     INDEX `idx_role_role_name` (`role_name`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT = '角色信息表';
@@ -99,7 +99,6 @@ CREATE TABLE `t_permission`
     `update_by`   BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`     INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `perm_code`   VARCHAR(64)     NOT NULL COMMENT '权限编码(全局唯一，如 system:user:add)',
     `perm_name`   VARCHAR(64)     NOT NULL COMMENT '权限名称',
@@ -108,7 +107,7 @@ CREATE TABLE `t_permission`
     `remark`      VARCHAR(128)             DEFAULT NULL COMMENT '备注',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_perm_code` (`perm_code`),
-    INDEX `idx_perm_deleted_status` (`deleted`, `status`)
+    INDEX `idx_perm_status` (`status`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='功能权限表';
 
@@ -132,7 +131,6 @@ CREATE TABLE `t_resource`
     `update_by`      BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`        TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`        INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `request_method` VARCHAR(16)     NOT NULL COMMENT '请求方法(GET/POST/PUT/DELETE/ALL)',
     `request_uri`    VARCHAR(255)    NOT NULL COMMENT 'URI匹配模式(Ant风格)',
@@ -140,7 +138,7 @@ CREATE TABLE `t_resource`
     `status`         CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1-停用)',
     `remark`         VARCHAR(128)             DEFAULT NULL COMMENT '备注',
     PRIMARY KEY (`id`),
-    INDEX `idx_method_uri` (`request_method`, `request_uri`),
+    UNIQUE KEY `uk_resource_method_uri` (`request_method`, `request_uri`),
     INDEX `idx_perm_code` (`perm_code`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='资源(URL)与权限映射表';
@@ -153,7 +151,6 @@ CREATE TABLE `t_menu`
     `update_by`   BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`     INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `remark`      VARCHAR(100)             DEFAULT NULL COMMENT '备注',
     `menu_code`   VARCHAR(64)     NOT NULL COMMENT '菜单编码(唯一,前端组件映射用)',
@@ -166,9 +163,10 @@ CREATE TABLE `t_menu`
     `icon`        VARCHAR(64)              DEFAULT '#' COMMENT '菜单图标',
     `hidden`      TINYINT                  DEFAULT 0 COMMENT '菜单状态(0-显示,1-隐藏)',
     `status`      CHAR(1)         NOT NULL DEFAULT '0' COMMENT '菜单状态(0-正常,1-停用)',
-    PRIMARY KEY (`id`) USING BTREE,
     UNIQUE KEY `uk_menu_code` (`menu_code`),
     UNIQUE KEY `uk_menu_route_name` (`name`),
+    UNIQUE KEY `uk_menu_path` (`path`),
+    PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_menu_parent_id_order_num` (`parent_id`, `order_num`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT = '菜单表';
@@ -244,7 +242,6 @@ CREATE TABLE `t_dictionary`
     `update_by`   BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`     TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`     INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `remark`      VARCHAR(100)             DEFAULT NULL COMMENT '备注',
     `dict_name`   VARCHAR(32)     NOT NULL COMMENT '字典名称',
@@ -253,6 +250,7 @@ CREATE TABLE `t_dictionary`
     `dict_label`  VARCHAR(32)     NOT NULL COMMENT '字典标签',
     `dict_value`  VARCHAR(32)     NOT NULL COMMENT '字典键值',
     `status`      CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1停用)',
+    UNIQUE KEY `uk_dict_value` (`dict_type`, `dict_value`),
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_dict_dict_type` (`dict_type`)
 ) ENGINE = InnoDB
@@ -266,7 +264,6 @@ CREATE TABLE `t_whitelist`
     `update_by`      BIGINT                   DEFAULT NULL COMMENT '更新人',
     `create_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`        TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除标记(0=正常,1=删除)',
     `version`        INT             NOT NULL DEFAULT 1 COMMENT '版本号,用于乐观锁',
     `remark`         VARCHAR(100)             DEFAULT NULL COMMENT '备注',
     `request_method` VARCHAR(8)      NOT NULL COMMENT '请求方法,GET,POST,PUT,DELETE,ALL=不限制',
@@ -274,6 +271,7 @@ CREATE TABLE `t_whitelist`
     `description`    VARCHAR(128)             DEFAULT NULL COMMENT '描述',
     `status`         CHAR(1)         NOT NULL DEFAULT '0' COMMENT '状态(0-正常,1停用)',
     PRIMARY KEY (`id`) USING BTREE,
+    UNIQUE KEY `uk_whitelist_method_uri` (`request_method`, `request_uri`),
     INDEX `idx_whitelist_status` (`status`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT = '白名单表';
@@ -299,7 +297,7 @@ CREATE TABLE `t_sys_operate_log`
     `operate_status`  CHAR(1)                  DEFAULT '0' COMMENT '操作状态(0-成功,1-失败)',
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_trace_id` (`trace_id`) USING BTREE COMMENT '链路追踪ID索引',
-    INDEX `idx_operate_log_operate_time` (`operate_time`)
+    INDEX `idx_operate_log_operate_time` (`operate_time`, `id`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='操作日志表';
 
@@ -316,6 +314,7 @@ CREATE TABLE `t_sys_login_log`
     `login_status`   CHAR(1)         NOT NULL DEFAULT '0' COMMENT '操作状态(0-成功,1-失败)',
     `error_message`  LONGTEXT                 DEFAULT NULL COMMENT '错误响应',
     PRIMARY KEY (`id`) USING BTREE,
+    INDEX `idx_login_log_time_id` (`login_time`, `id`),
     INDEX `idx_login_log_time_status` (`login_time`, `login_status`),
     INDEX `idx_login_log_login_username` (`login_username`)
 ) ENGINE = InnoDB
@@ -341,6 +340,8 @@ CREATE TABLE `t_file_metadata`
     `platform`           VARCHAR(16)              DEFAULT NULL COMMENT '存储平台',
     `upload_time`        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
     `md5`                VARCHAR(64)              DEFAULT NULL COMMENT '文件MD5值',
+    `delete_after` DATETIME DEFAULT NULL COMMENT '物理删除任务下一次执行时间',
+    INDEX `idx_pending_delete` (`deleted`, `delete_after`),
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_file_file_path` (`file_path`)
 ) ENGINE = InnoDB

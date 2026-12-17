@@ -14,6 +14,7 @@ import com.aegis.common.file.service.FileStorageService;
 import com.aegis.modules.file.domain.dto.FileMetadataPageDTO;
 import com.aegis.modules.file.domain.dto.PresignedUploadCompleteDTO;
 import com.aegis.modules.file.domain.entity.FileMetadata;
+import com.aegis.modules.file.domain.vo.BatchUploadResult;
 import com.aegis.modules.file.mapper.FileMetadataMapper;
 import com.aegis.modules.file.service.FileService;
 import com.aegis.utils.PageUtils;
@@ -22,25 +23,25 @@ import com.aegis.utils.ResponseUtils;
 import com.aegis.utils.SecurityUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.ObjectUtils;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
-
-import jakarta.servlet.ServletOutputStream;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.InputStream;
 import java.net.URLConnection;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 /**
  * 文件服务业务实现层
@@ -58,6 +59,8 @@ public class FileServiceImpl implements FileService {
     private final FileStorageServiceFactory fileStorageServiceFactory;
 
     private final RedisUtils redisUtils;
+
+    private final PlatformTransactionManager transactionManager;
 
     private final FileMetadataMapper fileMetadataMapper;
 
@@ -86,6 +89,17 @@ public class FileServiceImpl implements FileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FileMetadata uploadFile(MultipartFile file, String directory) {
+        return uploadToDefaultStorage(file, directory);
+    }
+
+    /**
+     * 使用默认存储平台上传文件，由单文件入口或批量上传的独立事务负责回滚
+     *
+     * @param file 上传文件
+     * @param directory 存储目录
+     * @return 文件元数据
+     */
+    private FileMetadata uploadToDefaultStorage(MultipartFile file, String directory) {
         FileStorageService storageService = fileStorageServiceFactory.getFileStorageService();
         FileMetadata result = storageService.upload(file, directory);
         populateAccessUrl(result);
@@ -94,15 +108,20 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public List<FileMetadata> uploadBatchFiles(MultipartFile[] files, String directory) {
-        FileStorageService storageService = fileStorageServiceFactory.getFileStorageService();
-        List<FileMetadata> results = Arrays.stream(files).map(file -> {
-            FileMetadata metadata = storageService.upload(file, directory);
-            populateAccessUrl(metadata);
-            return metadata;
-        }).collect(Collectors.toList());
-        log.info("批量文件上传成功，共{}个文件", results.size());
+    public List<BatchUploadResult> uploadBatchFiles(MultipartFile[] files, String directory) {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
+        List<BatchUploadResult> results = new ArrayList<>();
+        for (MultipartFile file : files) {
+            try {
+                FileMetadata metadata = transaction.execute(status -> uploadToDefaultStorage(file, directory));
+                results.add(new BatchUploadResult(file.getOriginalFilename(), metadata, null));
+            } catch (RuntimeException ex) {
+                log.warn("批量上传中单个文件失败", ex);
+                String message = ex instanceof BusinessException ? ex.getMessage() : "文件上传失败，请重试";
+                results.add(new BatchUploadResult(file.getOriginalFilename(), null, message));
+            }
+        }
         return results;
     }
 
@@ -236,6 +255,7 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public FileMetadata uploadFileWithPlatform(StoragePlatform platform, MultipartFile file, String directory) {
         FileStorageService storageService = fileStorageServiceFactory.getFileStorageService(platform);
         FileMetadata result = storageService.upload(file, directory);
@@ -248,11 +268,9 @@ public class FileServiceImpl implements FileService {
     @Transactional(rollbackFor = Exception.class)
     public String deleteFile(String filePath) {
         FileMetadata fileMetadata = getMetadataByFilePath(filePath);
-        FileStorageService storageService = resolveStorageService(fileMetadata.getPlatform());
-
-        storageService.delete(fileMetadata.getFilePath());
-        fileMetadataMapper.deleteById(fileMetadata.getId());
-
+        if (fileMetadataMapper.enqueueDelete(fileMetadata.getId()) != 1) {
+            throw new BusinessException("文件已删除");
+        }
         return fileMetadata.getFilePath();
     }
 

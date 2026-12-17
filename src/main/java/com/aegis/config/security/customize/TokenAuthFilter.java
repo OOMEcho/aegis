@@ -7,6 +7,10 @@ import com.aegis.modules.user.domain.entity.User;
 import com.aegis.modules.user.mapper.UserMapper;
 import com.aegis.utils.ResponseUtils;
 import com.aegis.utils.SecurityUtils;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -18,10 +22,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 /**
@@ -39,6 +39,8 @@ public class TokenAuthFilter extends OncePerRequestFilter {
 
     private final UserMapper userMapper;
 
+    private final SecurityMetadataService metadata;
+
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
         if (request.getRequestURI().startsWith("/profile/refreshToken")) {
@@ -53,35 +55,16 @@ public class TokenAuthFilter extends OncePerRequestFilter {
         }
 
         final String token = header.substring(CommonConstants.TOKEN_PREFIX.length()).trim();
+        ResultCodeEnum error;
         try {
-            // 单次 Redis 查询获取 session
-            Authentication authentication = tokenService.getAuthentication(token);
-            if (authentication == null) {
-                ResponseUtils.writeError(response, ResultCodeEnum.LOGIN_EXPIRE);
-                return;
-            }
-
-            // 验证是否为用户当前有效的 token（单设备登录控制）
-            String username = authentication.getName();
-            if (!tokenService.validateAccessToken(token, username)) {
-                ResponseUtils.writeError(response, ResultCodeEnum.NOT_LOGGED_IN);
-                return;
-            }
-
-            // 会话用于识别用户，接口权限和账号状态读取当前数据库记录
-            User user = userMapper.loadSessionUser(username);
-            if (user == null || !CommonConstants.NORMAL_STATUS.equals(user.getStatus())) {
-                ResponseUtils.writeError(response, ResultCodeEnum.NOT_LOGGED_IN);
-                return;
-            }
-
-            SecurityContext context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(new UsernamePasswordAuthenticationToken(username, null,
-                    new SecurityUser(user).getAuthorities()));
-            SecurityContextHolder.setContext(context);
+            error = authenticate(token);
         } catch (Exception e) {
             log.error("读取会话或账号权限失败", e);
-            ResponseUtils.writeError(response, ResultCodeEnum.NOT_LOGGED_IN);
+            error = ResultCodeEnum.NOT_LOGGED_IN;
+        }
+        // 公共接口允许访客访问，有效凭证仍可提供当前身份。
+        if (error != null && !metadata.isWhitelisted(request.getRequestURI(), request.getMethod())) {
+            ResponseUtils.writeError(response, error);
             return;
         }
 
@@ -91,5 +74,37 @@ public class TokenAuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.clearContext();
             SecurityUtils.clearCurrentUser();
         }
+    }
+
+    /**
+     * 校验访问令牌并加载用户当前的接口权限
+     *
+     * @param token 访问令牌
+     * @return 认证失败时的错误码，认证成功时返回null
+     */
+    private ResultCodeEnum authenticate(String token) {
+        // 单次 Redis 查询获取 session
+        Authentication authentication = tokenService.getAuthentication(token);
+        if (authentication == null) {
+            return ResultCodeEnum.LOGIN_EXPIRE;
+        }
+
+        // 验证是否为用户当前有效的 token（单设备登录控制）
+        String username = authentication.getName();
+        if (!tokenService.validateAccessToken(token, username)) {
+            return ResultCodeEnum.NOT_LOGGED_IN;
+        }
+
+        // 会话用于识别用户，接口权限和账号状态读取当前数据库记录
+        User user = userMapper.loadSessionUser(username);
+        if (user == null || !CommonConstants.NORMAL_STATUS.equals(user.getStatus())) {
+            return ResultCodeEnum.NOT_LOGGED_IN;
+        }
+
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(username, null,
+                new SecurityUser(user).getAuthorities()));
+        SecurityContextHolder.setContext(context);
+        return null;
     }
 }

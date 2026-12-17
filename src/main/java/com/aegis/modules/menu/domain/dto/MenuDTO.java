@@ -24,6 +24,10 @@ public class MenuDTO {
     @NotNull(groups = ValidGroup.Update.class, message = "应用ID不能为空")
     private Long id;
 
+    @Schema(description = "版本号")
+    @NotNull(groups = ValidGroup.Update.class, message = "请刷新后再编辑")
+    private Integer version;
+
     @Schema(description = "菜单编码")
     @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "菜单编码不能为空")
     @Size(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, max = 64, message = "菜单编码长度不能超过64个字符")
@@ -47,7 +51,7 @@ public class MenuDTO {
     private String name;
 
     @Schema(description = "路由地址")
-    @NotNull(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "路由地址不能为空")
+    @NotBlank(groups = {ValidGroup.Create.class, ValidGroup.Update.class}, message = "路由地址不能为空")
     private String path;
 
     @Schema(description = "菜单类型(D-目录,M-菜单)")

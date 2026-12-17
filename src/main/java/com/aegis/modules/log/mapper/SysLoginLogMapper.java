@@ -2,9 +2,11 @@ package com.aegis.modules.log.mapper;
 
 import com.aegis.modules.common.domain.vo.AccessTrendVO;
 import com.aegis.modules.log.domain.entity.SysLoginLog;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -12,9 +14,27 @@ import java.util.List;
  *
  * @author xuesong.lei
  * @since 2025-08-30
- * @Entity: com.aegis.modules.log.domain.entity.SysLoginLog
+ * @see SysLoginLog
  */
 public interface SysLoginLogMapper extends BaseMapper<SysLoginLog> {
+
+    /**
+     * 按时间和主键倒序查询一批待导出的登录日志
+     *
+     * @param query 包含筛选条件和游标的查询条件
+     * @param limit 每批最大记录数
+     * @return 登录日志列表
+     */
+    List<SysLoginLog> selectExportBatch(@Param("ew") LambdaQueryWrapper<SysLoginLog> query,
+                                        @Param("limit") int limit);
+
+    /**
+     * 批量删除截止时间之前的登录日志
+     *
+     * @param cutoff 截止时间
+     * @return 本批删除的记录数，最多1000条
+     */
+    int deleteExpired(LocalDateTime cutoff);
 
     /**
      * 按天统计访问量
@@ -24,7 +44,3 @@ public interface SysLoginLogMapper extends BaseMapper<SysLoginLog> {
      */
     List<AccessTrendVO> selectAccessTrend(@Param("days") Integer days);
 }
-
-
-
-
